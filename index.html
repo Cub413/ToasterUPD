@@ -4292,7 +4292,7 @@ scene.add(cube);
 
         <a
             id="downloadRenderBtn"
-            download="animation.webm"
+            download="Toaster1D_animation.webm"
         >
             Descargar
         </a>
@@ -11289,7 +11289,7 @@ document.getElementById("renderVideoBtn").onclick = async () => {
         downloadRenderBtn.href = renderVideoObjectUrl;
         downloadRenderBtn.download = "Toaster1D_animation.webm";
         downloadRenderBtn.textContent = "Descargar vídeo";
-        downloadRenderBtn.setAttribute("type", "application/octet-stream");
+        downloadRenderBtn.setAttribute("type", "video/webm");
 
         renderResult.style.display = "flex";
     } catch (error) {
