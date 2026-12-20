@@ -9200,189 +9200,7 @@ document.getElementById("shadowBlur").addEventListener("input", (e) => {
 });
 const orientationPanel = document.getElementById("orientationPanel");
 const orientationImage = document.getElementById("orientationImage");
-async function renderVideoFrames() {
-    
-    const start =
-        parseInt(startFrame.value) || 0;
-    
-    const end =
-        parseInt(endFrame.value) || 100;
-    
-    const fps =
-        parseInt(fpsInput.value) || 30;
-    
-    const frames = [];
-    
-    renderOverlay.style.display = "flex";
-    
-    for (let i = start; i <= end; i++) {
-        
-        try {
-            
-            currentFrame = i;
-            
-            // timeline
-            if (typeof setFrame === "function") {
-                
-                setFrame(i);
-            }
-            
-            // render
-            const renderCamera =
-                (
-                    usingSceneCamera &&
-                    activeSceneCamera &&
-                    activeSceneCamera.userData &&
-                    activeSceneCamera.userData.camera
-                ) ?
-                activeSceneCamera.userData.camera :
-                camera;
-            
-            renderer.render(
-                scene,
-                renderCamera
-            );
-            
-            // guardar frame
-            frames.push(
-                renderer.domElement.toDataURL(
-                    "image/jpeg",
-                    0.95
-                )
-            );
-            
-            // actualizar barra
-            const percent = Math.floor(
-                ((i - start + 1) /
-                    (end - start + 1)) * 100
-            );
-            
-            renderPercent.textContent =
-                percent + "%";
-            
-            renderBarFill.style.width =
-                percent + "%";
-            
-            // dejar respirar al navegador
-            await new Promise(resolve =>
-                requestAnimationFrame(resolve)
-            );
-            
-        } catch (err) {
-            
-            console.error(
-                "ERROR EN FRAME:",
-                i,
-                err
-            );
-        }
-    }
-    
-    console.log(
-        "FRAMES GENERADOS:",
-        frames.length
-    );
-    
-    renderOverlay.style.display = "none";
-    
-    createVideoFromFrames(
-        frames,
-        fps
-    );
-}
-async function createVideoFromFrames(
-    frames,
-    fps
-) {
-    
-    const canvas =
-        document.createElement("canvas");
-    
-    canvas.width =
-        renderer.domElement.width;
-    
-    canvas.height =
-        renderer.domElement.height;
-    
-    const ctx =
-        canvas.getContext("2d");
-    
-    const stream =
-        canvas.captureStream(fps);
-    
-    const recorder =
-        new MediaRecorder(stream);
-    
-    const chunks = [];
-    
-    recorder.ondataavailable = e => {
-        
-        if (e.data.size > 0) {
-            
-            chunks.push(e.data);
-        }
-    };
-    
-    recorder.start();
-    
-    for (let i = 0; i < frames.length; i++) {
-        
-        const img = new Image();
-        
-        img.src = frames[i];
-        
-        await new Promise(resolve => {
-            
-            img.onload = () => {
-                
-                ctx.drawImage(
-                    img,
-                    0,
-                    0,
-                    canvas.width,
-                    canvas.height
-                );
-                
-                resolve();
-            };
-        });
-        
-        await new Promise(resolve =>
-            setTimeout(
-                resolve,
-                1000 / fps
-            )
-        );
-    }
-    
-    recorder.stop();
-    
-    recorder.onstop = () => {
-    
-    renderOverlay.style.display = "none";
-    
-    const blob = new Blob(chunks, {
-        type: "video/webm"
-    });
-    
-    const url = URL.createObjectURL(blob);
-    
-    renderVideoPreview.src = url;
-    
-    renderVideoPreview.style.position = "fixed";
-    renderVideoPreview.style.top = "0";
-    renderVideoPreview.style.left = "0";
-    renderVideoPreview.style.width = "100vw";
-    renderVideoPreview.style.height = "100vh";
-    renderVideoPreview.style.zIndex = "999999";
-    renderVideoPreview.style.background = "#000";
-    renderVideoPreview.style.objectFit = "contain";
-    
-    renderVideoPreview.play();
-    
-    renderResult.style.display = "flex";
-};
-}
+// Video export is handled by the single renderer below.
 renderVideoPreview.addEventListener("click", function(){
 
     this.pause();
@@ -9398,30 +9216,8 @@ renderVideoPreview.addEventListener("click", function(){
 
     renderResult.style.display = "none";
 });
-downloadRenderBtn.innerHTML = '<i class="fas fa-expand"></i>';
+// The download link keeps its native download behavior for browsers and Appilix.
 
-downloadRenderBtn.onclick = () => {
-    
-    const preview = document.getElementById("renderResult");
-    
-    if (!preview) return;
-    
-    // fullscreen real si existe
-    if (preview.requestFullscreen) {
-        preview.requestFullscreen();
-    }
-    
-    // fallback simulando fullscreen
-    else {
-        preview.style.position = "fixed";
-        preview.style.inset = "0";
-        preview.style.width = "100vw";
-        preview.style.height = "100vh";
-        preview.style.zIndex = "999999";
-        preview.style.objectFit = "contain";
-        preview.style.background = "#000";
-    }
-};
 async function unlockAudio() {
 
     if (audioUnlocked) return;
@@ -11384,10 +11180,7 @@ renderer.domElement.addEventListener("click", function () {
     this.style.background = "";
     this.style.objectFit = "";
 });
-renderVideoBtn.onclick = async () => {
-    
-    await renderVideoFrames();
-};
+// Single video-render handler is assigned below.
 renderOverlay.addEventListener("click", (e) => {
 
     if(e.target === renderOverlay){
@@ -11395,92 +11188,122 @@ renderOverlay.addEventListener("click", (e) => {
         renderOverlay.style.display = "none";
     }
 });
-document.getElementById("renderVideoBtn")
-.onclick = async () => {
+let renderVideoObjectUrl = null;
 
+document.getElementById("renderVideoBtn").onclick = async () => {
     renderMenu.style.display = "none";
 
-    renderOverlay.style.display = "flex";
+    const fpsValue = Number.parseInt(fpsInput.value, 10);
+    const startValue = Number.parseInt(startInput.value, 10);
+    const endValue = Number.parseInt(endInput.value, 10);
 
-    const fps =
-    parseInt(fpsInput.value) || 30;
+    const renderFps = Number.isFinite(fpsValue) ? Math.min(60, Math.max(1, fpsValue)) : 24;
+    const start = Number.isFinite(startValue) ? Math.max(0, startValue) : 0;
+    const end = Number.isFinite(endValue) ? endValue : start;
 
-    const start =
-    parseInt(startFrame.value) || 0;
-
-    const end =
-    parseInt(endFrame.value) || 100;
-
-    const totalFrames =
-    end - start + 1;
-
-    // cambiar viewport
-    setViewportMode("render");
-
-    const stream =
-    renderer.domElement.captureStream(fps);
-
-    const recorder =
-    new MediaRecorder(stream, {
-
-        mimeType:"video/webm"
-    });
-
-    const chunks = [];
-
-    recorder.ondataavailable = e => {
-
-        if(e.data.size > 0){
-
-            chunks.push(e.data);
-        }
-    };
-
-    recorder.start();
-
-    for(let i = start; i <= end; i++){
-
-        currentFrame = i;
-
-        updateTimelineFrame();
-
-        const percent =
-        Math.floor(
-            ((i - start + 1) / totalFrames) * 100
-        );
-
-        renderPercent.textContent =
-        percent + "%";
-
-        renderBarFill.style.width =
-        percent + "%";
-
-        await new Promise(r =>
-            setTimeout(r, 1000 / fps)
-        );
+    if (end < start) {
+        alert("El frame final no puede ser menor que el frame inicial.");
+        return;
     }
 
-    recorder.stop();
+    if (!renderer || !renderer.domElement || typeof renderer.domElement.captureStream !== "function") {
+        alert("Este navegador no permite capturar el render. Prueba con una versión actualizada de Chrome o Appilix.");
+        return;
+    }
 
-    recorder.onstop = () => {
+    if (typeof MediaRecorder === "undefined") {
+        alert("La grabación de vídeo no está disponible en este navegador.");
+        return;
+    }
 
-        renderOverlay.style.display = "none";
+    const previousFrame = currentFrame;
+    let stream = null;
+    let recorder = null;
+    const chunks = [];
 
-        const blob =
-        new Blob(chunks, {
+    renderPercent.textContent = "0%";
+    renderBarFill.style.width = "0%";
+    renderOverlay.style.display = "flex";
 
-            type:"video/webm"
+    try {
+        setViewportMode("render");
+
+        stream = renderer.domElement.captureStream(renderFps);
+
+        const mimeCandidates = [
+            "video/webm;codecs=vp9",
+            "video/webm;codecs=vp8",
+            "video/webm"
+        ];
+        const supportedMime = mimeCandidates.find(type =>
+            typeof MediaRecorder.isTypeSupported !== "function" || MediaRecorder.isTypeSupported(type)
+        );
+
+        try {
+            recorder = supportedMime
+                ? new MediaRecorder(stream, { mimeType: supportedMime })
+                : new MediaRecorder(stream);
+        } catch (mediaRecorderError) {
+            recorder = new MediaRecorder(stream);
+        }
+
+        const recordingFinished = new Promise((resolve, reject) => {
+            recorder.ondataavailable = event => {
+                if (event.data && event.data.size > 0) chunks.push(event.data);
+            };
+            recorder.onstop = resolve;
+            recorder.onerror = event => reject(event.error || new Error("Falló la grabación del vídeo."));
         });
 
-        const url =
-        URL.createObjectURL(blob);
+        recorder.start();
 
-        renderVideoPreview.src = url;
+        const totalFrames = end - start + 1;
+        for (let frame = start; frame <= end; frame++) {
+            currentFrame = frame;
+            updateTimelineFrame();
 
-        downloadRenderBtn.href = url;
+            // Espera a que el navegador pinte el frame antes de continuar.
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            await new Promise(resolve => setTimeout(resolve, Math.max(0, Math.round(1000 / renderFps) - 8)));
+
+            const percent = Math.floor(((frame - start + 1) / totalFrames) * 100);
+            renderPercent.textContent = percent + "%";
+            renderBarFill.style.width = percent + "%";
+        }
+
+        recorder.stop();
+        await recordingFinished;
+
+        const videoType = recorder.mimeType || "video/webm";
+        const videoBlob = new Blob(chunks, { type: videoType });
+        if (!videoBlob.size) throw new Error("El vídeo se generó vacío. Intenta renderizar menos frames.");
+
+        if (renderVideoObjectUrl) URL.revokeObjectURL(renderVideoObjectUrl);
+        renderVideoObjectUrl = URL.createObjectURL(videoBlob);
+
+        renderVideoPreview.pause();
+        renderVideoPreview.src = renderVideoObjectUrl;
+        renderVideoPreview.load();
+
+        // Appilix File Downloader can intercept this Blob URL when its module is enabled.
+        downloadRenderBtn.href = renderVideoObjectUrl;
+        downloadRenderBtn.download = "Toaster1D_animation.webm";
+        downloadRenderBtn.textContent = "Descargar vídeo";
+        downloadRenderBtn.setAttribute("type", "application/octet-stream");
 
         renderResult.style.display = "flex";
-    };
+    } catch (error) {
+        console.error("Error al exportar vídeo:", error);
+        alert("No se pudo exportar el vídeo: " + (error && error.message ? error.message : "error desconocido"));
+    } finally {
+        if (recorder && recorder.state !== "inactive") {
+            try { recorder.stop(); } catch (_) {}
+        }
+        if (stream) stream.getTracks().forEach(track => track.stop());
+        currentFrame = previousFrame;
+        if (typeof updateTimelineFrame === "function") updateTimelineFrame();
+        renderOverlay.style.display = "none";
+    }
 };
 const presetsBtn =
     document.getElementById("presetsBtn");
