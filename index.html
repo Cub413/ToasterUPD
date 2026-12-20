@@ -1269,6 +1269,12 @@ button {
     background:#404040;
 }
 
+.frame.activeFrame{
+    background:rgba(78,161,255,.18);
+    color:#fff;
+    box-shadow:inset 0 2px 0 #4ea1ff;
+}
+
 .frame::after{
 
     content:"";
@@ -3033,10 +3039,15 @@ height:260px;
 
     position:fixed;
 
-    top:140px;
-    left:120px;
+    top: max(42px, 8vh);
+    left: 8px;
 
-    width:220px;
+    width: min(340px, calc(100vw - 16px));
+    max-height: calc(100dvh - 58px);
+    box-sizing: border-box;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
 
     background:#1f1f1f;
 
@@ -3254,6 +3265,29 @@ height:260px;
     z-index:1000;
 }
 
+
+#searchRigActions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:0 10px 8px}
+#searchRigActions .menuBtn{width:100%;min-width:0;padding:9px 8px;border:1px solid #454b55;border-radius:7px;background:#2d2d2d;color:#fff;text-align:left;font-size:13px;font-weight:600;white-space:nowrap}
+#searchRigActions .menuBtn:hover{background:#3b3b3b;transform:none}
+#searchRigActions .menuBtn:active{background:#465366;transform:scale(.98)}
+.rigFloatBackdrop{position:fixed;inset:0;background:rgba(0,0,0,.38);z-index:6000}
+.rigFloatPopup{position:fixed;z-index:6001;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;background:#20242b;color:#f3f4f6;border:1px solid #4b535f;border-radius:14px;padding:14px;box-shadow:0 16px 55px #000b;display:grid;gap:9px;font-size:13px}
+.rigFloatWide{width:min(440px,calc(100vw - 20px))}
+.rigFloatHeader{display:flex;align-items:center;justify-content:space-between;font-size:15px}
+.rigFloatClose{border:0;border-radius:8px;background:#3a414c;color:white;font-size:22px;width:32px;height:30px}
+.rigFloatPopup p{margin:0;color:#aeb7c4;font-size:12px;line-height:1.4}
+.rigFloatPopup label{font-size:11px;color:#bfc7d2}
+.rigFloatPopup input,.rigFloatPopup select{min-width:0;width:100%;box-sizing:border-box;background:#303741;color:#fff;border:1px solid #505a68;border-radius:7px;padding:8px}
+.rigFloatPopup select{pointer-events:auto !important;position:relative;z-index:3;touch-action:manipulation;-webkit-appearance:menulist;appearance:auto}
+.rigFloatPopup .rigRow{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
+.rigFloatPopup .rigRow label{white-space:nowrap}
+.rigFloatPopup .rigRow input{width:62px;flex:1}
+.rigFloatPopup .rigRow select{flex:1}
+.rigFloatPrimary,.rigFloatSecondary{border:0;border-radius:8px;padding:10px;background:#d78336;color:#171717;font-weight:700}
+.rigFloatSecondary{background:#3a414c;color:#f0f2f5}
+.rigFloatRuleTitle{border-top:1px solid #48515d;padding-top:10px;margin-top:3px;color:#72d5ff;font-weight:700}
+.rigFloatHelp{font-size:11px!important}
+@media(max-width:520px){.rigFloatPopup{padding:12px}.rigFloatPopup .rigRow{gap:4px}.rigFloatPopup .rigRow label{font-size:10px}}
 #search{
 
     margin:10px;
@@ -3421,6 +3455,23 @@ input,select{
 
     color:white;
 }
+
+/* Los desplegables deben recibir el toque y abrir su selector nativo. */
+select{
+    pointer-events:auto !important;
+    position:relative;
+    z-index:2;
+    touch-action:manipulation;
+    -webkit-appearance:menulist;
+    appearance:auto;
+}
+select option{
+    background:#2a2a2a;
+    color:#fff;
+}
+input, textarea, button, select{
+    -webkit-tap-highlight-color:transparent;
+}
 #updateChanges{
 
     margin-top:12px;
@@ -3552,10 +3603,51 @@ input,select{
     
     pointer-events: none;
 }
+
+#projectManagerOverlay{display:none;position:fixed;inset:0;z-index:1000000;background:rgba(0,0,0,.78);align-items:center;justify-content:center;padding:16px;}
+.projectManagerWindow{width:min(440px,100%);max-height:82vh;overflow:auto;background:#202020;color:#f4f4f4;border:1px solid #444;border-radius:14px;padding:16px;box-shadow:0 12px 40px rgba(0,0,0,.55);}
+.projectManagerHeader{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;font-size:16px;}
+.projectManagerHeader button,.projectManagerWindow button{border:1px solid #555;border-radius:8px;background:#333;color:#fff;padding:9px 12px;font-size:13px;}
+#projectSaveSection label{display:block;color:#bbb;font-size:12px;margin:8px 0;}
+#projectNameInput{box-sizing:border-box;width:100%;padding:12px;border:1px solid #555;border-radius:8px;background:#111;color:#fff;font-size:14px;margin-bottom:10px;}
+#saveNamedProjectBtn{width:100%;background:#2563eb;border-color:#2563eb;font-weight:700;}
+.projectListHeading{font-size:12px;color:#aaa;margin:8px 0;}
+.projectSavedRow{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid #3b3b3b;}
+.projectSavedInfo{min-width:0;flex:1;}
+.projectSavedInfo strong{display:block;overflow-wrap:anywhere;font-size:13px;}
+.projectSavedInfo small{display:block;color:#aaa;font-size:11px;margin-top:4px;}
+.projectSavedActions{display:flex;gap:5px;flex-wrap:wrap;}
+.projectSavedActions button{font-size:11px;padding:7px 9px;}
+.projectSavedActions .projectDeleteBtn{background:#542626;border-color:#784040;}
+.projectListEmpty{padding:20px 8px;text-align:center;color:#aaa;font-size:13px;}
+#projectManagerStatus{min-height:18px;margin-top:10px;color:#9ed6a5;font-size:12px;text-align:center;}
+#projectAutosaveIndicator{position:fixed;left:10px;bottom:10px;z-index:90000;padding:5px 8px;border-radius:6px;background:rgba(25,25,25,.8);color:#aaa;font-size:10px;pointer-events:none;}
+
+/* FIX: el teclado personalizado debe quedar por encima del gestor de proyectos */
+#customKeyboard {
+    z-index: 1000002 !important;
+}
+
+
+/* ADVANCED RIG CONTROLLERS */
+#rigControlsBox{padding:8px;display:grid;gap:8px;color:#eee;font:11px Arial,sans-serif;box-sizing:border-box}
+#rigControlsBox .rigRow{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+#rigControlsBox label{color:#aaa;min-width:55px}
+#rigControlsBox select,#rigControlsBox button{background:#30343b;color:#eee;border:1px solid #50545c;border-radius:5px;padding:6px;font-size:11px}
+#rigControlsBox select{flex:1;min-width:0;max-width:100%}
+#rigControlsBox input{min-width:0;max-width:100%;box-sizing:border-box}
+#rigDriverList{max-height:140px!important;overflow:auto}
+@media(max-width:480px){#bonePanel{left:6px!important;top:42px!important;width:min(310px,calc(100vw - 12px));max-height:calc(100dvh - 48px)}#bonePanelHeader{position:sticky;top:0;z-index:3}}
+#rigControlsBox button{cursor:pointer}
+#rigControlsBox button.active{background:#a65b20;border-color:#f39a45}
+#rigControlsBox input[type=color]{width:30px;height:25px;padding:0;border:0;background:transparent}
+#rigControlsBox .rigHint{color:#888;line-height:1.4}
+
 </style>
 </head>
 
 <body>
+<div id="projectAutosaveIndicator">Autoguardado activo</div>
     <div id="fpsCounter">FPS: 0</div>
     <!-- NODESYS -->
 <div class="overlay2" id="overlay2" onclick="closeSplash2(event)">
@@ -3569,7 +3661,7 @@ input,select{
         <img src="archivos/toastertext.png">
       </div>
 
-<div class="version2" id="appVersion">v 1.01.04</div>
+<div class="version2" id="appVersion">v 1.01.05</div>
 
 <div id="updateModal" class="updateModal hidden">
     <div class="updateBox">
@@ -3604,6 +3696,16 @@ input,select{
 
         New Project
 
+    </div>
+
+    <div class="projectMenuItem" onclick="window.openProjectManager('save')">
+        <i class="fa-solid fa-floppy-disk"></i>
+        Guardar proyecto
+    </div>
+
+    <div class="projectMenuItem" onclick="window.openProjectManager('open')">
+        <i class="fa-solid fa-folder-open"></i>
+        Abrir proyecto
     </div>
 
     <div
@@ -3734,6 +3836,8 @@ input,select{
             id="search"
             placeholder="Buscar..."
         >
+        <div id="searchRigActions">
+            </div>
 
         <div id="nodeList"></div>
 
@@ -3751,6 +3855,35 @@ input,select{
 
     </div>
 
+</div>
+
+<!-- FLOATING RIG SETUP MENUS -->
+<div id="rigFloatBackdrop" class="rigFloatBackdrop" style="display:none"></div>
+<div id="rigControllerPopup" class="rigFloatPopup" style="display:none">
+  <div class="rigFloatHeader"><strong>Crear controlador</strong><button type="button" class="rigFloatClose" data-rig-close>×</button></div>
+  <p>Selecciona un objeto en la escena y asígnale un nombre.</p>
+  <label for="rigGroupName">Nombre del controlador</label>
+  <input id="rigGroupName" value="CTRL_Main" autocomplete="off">
+  <button id="rigCreateGroup" class="rigFloatPrimary" type="button">Aceptar y crear</button>
+</div>
+<div id="rigControlledPopup" class="rigFloatPopup rigFloatWide" style="display:none">
+  <div class="rigFloatHeader"><strong>Configurar objeto controlado</strong><button type="button" class="rigFloatClose" data-rig-close>×</button></div>
+  <p>Elige un controlador y añade uno o varios objetos/huesos. Puedes repetir la selección para sumar más elementos al mismo controlador.</p>
+  <label for="rigControllerSelect">Controlado por</label>
+  <select id="rigControllerSelect"><option value="">Selecciona controlador...</option></select>
+  <button id="rigAddTargets" class="rigFloatPrimary" type="button">＋ Añadir selección al controlador</button>
+  <button id="rigRemoveTargets" class="rigFloatSecondary" type="button">Desvincular del controlador</button>
+  <div id="rigLinkedTargets" class="rigHint">Sin objetos controlados.</div>
+  <div class="rigFloatRuleTitle">Reglas: al transformar el controlador</div>
+  <p class="rigFloatHelp">Ejemplo: al rotar el controlador en Y de 0° a 90°, el objeto vinculado puede rotar, moverse o escalar.</p>
+  <div class="rigRow"><label>Cuando</label><select id="rigDriverInput"><option value="position">Se mueve</option><option value="rotation" selected>Rota</option><option value="scale">Se escala</option></select><label>Eje</label><select id="rigDriverAxis"><option>X</option><option selected>Y</option><option>Z</option></select></div>
+  <div class="rigRow"><label>Desde</label><input id="rigDriverMin" type="number" value="0" step="0.1"><label>Hasta</label><input id="rigDriverMax" type="number" value="90" step="0.1"><select id="rigDriverUnit"><option value="deg" selected>Grados</option><option value="units">Unidades</option><option value="percent">%</option></select></div>
+  <div class="rigRow"><label>Entonces</label><select id="rigDriverAction"><option value="position">Mover</option><option value="rotation" selected>Rotar</option><option value="scale">Escalar</option></select><label>Eje</label><select id="rigDriverOutputAxis"><option>X</option><option selected>Y</option><option>Z</option></select></div>
+  <div class="rigRow"><label>Inicial</label><input id="rigDriverOutputMin" type="number" value="0" step="0.1"><label>Final</label><input id="rigDriverOutputMax" type="number" value="90" step="0.1"><select id="rigDriverOutputUnit"><option value="deg" selected>Grados</option><option value="units">Unidades</option><option value="factor">Factor</option><option value="percent">%</option></select></div>
+  <div class="rigRow"><label>Aplicar a</label><select id="rigDriverTarget"><option value="">Selecciona un objeto controlado...</option><option value="*">Todos los vinculados (opcional)</option></select></div>
+  <div class="rigRow"><label>Interpolación</label><select id="rigDriverEase"><option value="smooth">Suave</option><option value="linear">Lineal</option><option value="easeIn">Aceleración</option><option value="easeOut">Desaceleración</option></select></div>
+  <div class="rigRow"><button id="rigAddDriver" type="button" style="flex:1">＋ Añadir regla</button><button id="rigClearDrivers" type="button" style="flex:1">Borrar reglas</button></div>
+  <div id="rigDriverList" style="display:grid;gap:4px;max-height:110px;overflow:auto;font-size:11px;color:#cbd0d8"></div>
 </div>
     <!-- BOTÓN -->
 <div id="appToast"></div>
@@ -3809,7 +3942,7 @@ box-shadow:0 4px 12px rgba(0,0,0,.35);
     <div id="bonePanelHeader">
 
         <span>
-            Bone Size
+            Rig Controls
         </span>
 
         <button id="closeBonePanelBtn">
@@ -3830,6 +3963,50 @@ box-shadow:0 4px 12px rgba(0,0,0,.35);
             style="width:100%;"
         />
 
+
+        <div id="rigControlsBox">
+            <div class="rigRow">
+                <label>Shape</label>
+                <select id="rigShapeSelect">
+                    <option value="ring">Ring</option>
+                    <option value="circle">Circle</option>
+                    <option value="diamond">Diamond</option>
+                    <option value="square">Square</option>
+                    <option value="arrow">Arrow</option>
+                    <option value="sphere">Sphere</option>
+                    <option value="cross">Cross</option>
+                    <option value="cube">Cube (wire)</option>
+                    <option value="cubeSolid">Cube (solid)</option>
+                    <option value="pyramid">Pyramid</option>
+                    <option value="cone">Cone</option>
+                    <option value="axis">3-Axis arrows</option>
+                    <option value="arc">Rotation arc</option>
+                    <option value="octa">Octahedron</option>
+                    <option value="faceEye">Face · Eye</option>
+                    <option value="faceBrow">Face · Eyebrow</option>
+                    <option value="faceLid">Face · Eyelid</option>
+                    <option value="facePupil">Face · Pupil</option>
+                    <option value="faceMouth">Face · Mouth</option>
+                    <option value="faceJaw">Face · Jaw</option>
+                    <option value="faceCheek">Face · Cheek</option>
+                    <option value="faceNose">Face · Nose</option>
+                </select>
+            </div>
+            <div class="rigRow">
+                <label>Color</label>
+                <input type="color" id="rigColorInput" value="#ff9b38">
+                <label style="min-width:auto">Size</label>
+                <input type="range" id="rigSizeInput" min="0.35" max="2.5" step="0.05" value="1" style="flex:1;min-width:0">
+            </div>
+            <div class="rigRow">
+                <button id="rigApplySelected" style="flex:1">Apply to selected bone</button>
+            </div>
+            <div class="rigRow">
+                <button id="rigApplyAll" style="flex:1">Apply to all bones</button>
+            </div>
+            <div class="rigHint">Los rangos negativos y positivos permiten configurar movimientos hacia abajo/arriba, giros a cada lado y cambios de escala. Los huesos se pueden vincular desde su controlador de hueso.</div>
+            <div class="rigHint">Select a bone helper, choose a geometric or facial shape, then use Move / Rotate / Scale. Facial shapes are visual controls; facial deformation requires facial bones or blendshapes. IK is not enabled.</div>
+        </div>
     </div>
 
 </div>
@@ -4352,6 +4529,26 @@ scene.add(cube);
 
 </div>
 
+<!-- PROJECT MANAGER -->
+<div id="projectManagerOverlay" role="dialog" aria-modal="true" aria-label="Gestor de proyectos">
+    <div class="projectManagerWindow">
+        <div class="projectManagerHeader">
+            <strong id="projectManagerTitle">Guardar proyecto</strong>
+            <button id="closeProjectManagerBtn" type="button" aria-label="Cerrar">✕</button>
+        </div>
+        <div id="projectSaveSection">
+            <label for="projectNameInput">Nombre del proyecto</label>
+            <input id="projectNameInput" type="text" maxlength="60" placeholder="Mi proyecto" autocomplete="off">
+            <button id="saveNamedProjectBtn" type="button">Guardar proyecto</button>
+        </div>
+        <div id="projectOpenSection" style="display:none">
+            <div class="projectListHeading">Mis proyectos guardados</div>
+            <div id="savedProjectsList"><div class="projectListEmpty">Cargando proyectos...</div></div>
+        </div>
+        <div id="projectManagerStatus" aria-live="polite"></div>
+    </div>
+</div>
+
 <!-- SAVED VIDEO GALLERY -->
 <div id="videoGalleryOverlay" role="dialog" aria-modal="true" aria-label="Galería de vídeos">
     <div class="videoGalleryWindow">
@@ -4658,6 +4855,9 @@ Scale -
     Look Constraint
 
 </button>
+   <button id="openRigController" class="menuBtn" type="button">＋ Controlador</button>
+            <button id="openRigControlled" class="menuBtn" type="button">↳ Controlado</button>
+     
 <button id="toggleFPS" class="menuBtn">
     FPS
 </button>
@@ -6506,6 +6706,12 @@ document.getElementById("transparentTextureToggle")
         });
     });
 window.openPanel2 = function(t, txt) {
+  // Ocultar la bienvenida al seleccionar cualquier elemento de su menú.
+  const welcomeOverlay = document.getElementById("overlay2");
+  if (welcomeOverlay) {
+    welcomeOverlay.style.display = "none";
+  }
+
   document.getElementById("title2").innerText = t;
   document.getElementById("text2").innerText = txt;
   document.getElementById("panel2").style.display = "flex";
@@ -7270,6 +7476,10 @@ helper.userData.model =
     markEditorUI(helper);
         helper.userData.targetBone =
             bone;
+            helper.userData.rigController = true;
+            helper.userData.rigShape = bone.userData.rigShape || "ring";
+            helper.userData.rigColor = bone.userData.rigColor || "#ff9b38";
+            helper.userData.rigSize = bone.userData.rigSize || 1;
             boneHelpers.push(helper);
 helper.traverse((c)=>{
 
@@ -7402,6 +7612,9 @@ helper.userData.baseScale =
             
         });
         
+        // Crear controles personalizados tipo Rigify (sin IK)
+        initializeRigControllers(model);
+
         // SOLO EL ROOT VA A OBJECTS
         objects.push(model);
         
@@ -9577,10 +9790,7 @@ function updateOrientationPanel() {
     }
 }
 
-window.addEventListener(
-    "resize",
-    updateOrientationPanel
-);
+
 
 window.addEventListener(
     "load",
@@ -9733,6 +9943,39 @@ document
             }
         );
     });
+function reapplyNodeSystem(){
+    if(typeof canvas === "undefined" || typeof connections === "undefined") return;
+    [...canvas.querySelectorAll(".node")].forEach(node => {
+        if(typeof node._applyNode === "function") {
+            node._applyNode();
+            return;
+        }
+        if(node.dataset.type === "Reflection"){
+            const slider = node.querySelector(".reflectionSlider");
+            const value = Number(slider?.value ?? 0.5);
+            connections.filter(c => c.from.closest(".node") === node)
+                .map(c => c.to.closest(".node")?.object3D).filter(Boolean)
+                .forEach(obj => obj.traverse(child => {
+                    if(!child.isMesh || !child.material) return;
+                    const source = Array.isArray(child.material) ? child.material : [child.material];
+                    const updated = source.map(mat => {
+                        let target = mat;
+                        if(!target.isMeshStandardMaterial && !target.isMeshPhysicalMaterial){
+                            target = new THREE.MeshStandardMaterial({color:target.color || 0xffffff, map:target.map || null});
+                        }
+                        target.metalness = value;
+                        target.roughness = 1 - value;
+                        target.needsUpdate = true;
+                        return target;
+                    });
+                    child.material = Array.isArray(child.material) ? updated : updated[0];
+                }));
+        }
+    });
+}
+
+
+
 function setViewportMode(mode) {
     
     viewportMode = mode;
@@ -9936,6 +10179,7 @@ function setViewportMode(mode) {
         });
 
     }
+    reapplyNodeSystem();
 }
 restoreCubeFaceTextures();
 window.setViewportMode = setViewportMode;
@@ -10083,18 +10327,30 @@ skyboxInput.addEventListener("change", (e) => {
 
     if (!file) return;
 
-    const url = URL.createObjectURL(file);
+    projectSkyboxReadPromise = new Promise(resolve=>{
+        const reader = new FileReader();
+        reader.onload = () => {
+            projectSkyboxDataURL = String(reader.result || "");
+            resolve(projectSkyboxDataURL);
+            scheduleProjectAutosave();
+        };
+        reader.onerror = () => {
+            projectSkyboxDataURL = null;
+            resolve(null);
+        };
+        reader.readAsDataURL(file);
+    });
 
+    const url = URL.createObjectURL(file);
     const loader = new THREE.TextureLoader();
 
     loader.load(url, (texture) => {
-
-        texture.mapping =
-            THREE.EquirectangularReflectionMapping;
-
+        texture.mapping = THREE.EquirectangularReflectionMapping;
+        texture.colorSpace = THREE.SRGBColorSpace;
         scene.background = texture;
-
         scene.environment = texture;
+        URL.revokeObjectURL(url);
+        scheduleProjectAutosave();
     });
 });
 ambientIntensity.addEventListener("input", (e) => {
@@ -11053,18 +11309,32 @@ fpsInput.addEventListener(
 
 function updatePlayheadPosition(){
 
-    const x =
-        (currentFrame - startFrame)
-        * frameWidth;
+    // Tomar la posición real de la celda seleccionada.
+    // No calcularla con frameWidth, porque el ancho visual puede cambiar
+    // por el escalado/zoom de la interfaz.
+    const selectedFrame = frameContainer.querySelector(
+        `.frame[data-frame="${currentFrame}"]`
+    );
 
-    playhead.style.left =
-        x + "px";
+    let x;
 
-    playheadTop.style.left =
-        x + "px";
+    if(selectedFrame){
+        x = selectedFrame.offsetLeft + selectedFrame.offsetWidth / 2;
+    } else {
+        x = (currentFrame - startFrame) * frameWidth + frameWidth / 2;
+    }
 
-    playheadTop.innerText =
-        currentFrame;
+    // El ruler y el contenido comparten el mismo track desplazable.
+    playhead.style.left = x + "px";
+    playheadTop.style.left = x + "px";
+    playheadTop.innerText = currentFrame;
+
+    frameContainer.querySelectorAll(".frame").forEach(frame => {
+        frame.classList.toggle(
+            "activeFrame",
+            Number(frame.dataset.frame) === currentFrame
+        );
+    });
 }
 /* ========================= */
 /* NUMERIC KEYBOARD */
@@ -13626,6 +13896,303 @@ const bonePanel =
 const bonePanelHeader =
     document.getElementById("bonePanelHeader");
 
+
+// ==============================================
+// ADVANCED CUSTOM RIG CONTROLLERS (NO IK)
+// ==============================================
+const rigShapeSelect = document.getElementById("rigShapeSelect");
+const rigColorInput = document.getElementById("rigColorInput");
+const rigSizeInput = document.getElementById("rigSizeInput");
+const rigApplySelectedBtn = document.getElementById("rigApplySelected");
+const rigApplyAllBtn = document.getElementById("rigApplyAll");
+
+const rigGeometryCache = new Map();
+const rigMaterialCache = new Map();
+
+function makeRigControllerGeometry(shape) {
+    if (rigGeometryCache.has(shape)) return rigGeometryCache.get(shape);
+    let geometry;
+    const lineShape = (points, closed=false) => {
+        const pts = points.map(p => new THREE.Vector3(p[0], p[1], p[2] || 0));
+        if (closed && pts.length) pts.push(pts[0].clone());
+        return new THREE.BufferGeometry().setFromPoints(pts);
+    };
+    switch (shape) {
+        case "circle": geometry = new THREE.TorusGeometry(0.72, 0.055, 6, 32); break;
+        case "diamond": geometry = lineShape([[0,0.9,0],[0.7,0,0],[0,-0.9,0],[-0.7,0,0]], true); break;
+        case "square": geometry = lineShape([[-.65,-.65,0],[.65,-.65,0],[.65,.65,0],[-.65,.65,0]], true); break;
+        case "arrow": geometry = lineShape([[0,1,0],[.38,.25,0],[.14,.25,0],[.14,-.8,0],[-.14,-.8,0],[-.14,.25,0],[-.38,.25,0]], true); break;
+        case "sphere": geometry = new THREE.SphereGeometry(.55, 12, 8); break;
+        case "cross": geometry = lineShape([[-.8,0,0],[.8,0,0],[0,-.8,0],[0,.8,0]]); break;
+        case "cube": geometry = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.2,1.2,1.2)); break;
+        case "cubeSolid": geometry = new THREE.BoxGeometry(1.05,1.05,1.05); break;
+        case "pyramid": {
+            const s = new THREE.ConeGeometry(.8,1.25,4,1);
+            s.rotateY(Math.PI/4); geometry = new THREE.EdgesGeometry(s); s.dispose(); break;
+        }
+        case "cone": geometry = new THREE.EdgesGeometry(new THREE.ConeGeometry(.65,1.2,12,1)); break;
+        case "axis": geometry = lineShape([
+            [0,0,0],[.9,0,0],[.68,.13,0],[.9,0,0],[.68,-.13,0],
+            [0,0,0],[0,.9,0],[.13,.68,0],[0,.9,0],[-.13,.68,0],
+            [0,0,0],[0,0,.9],[.13,0,.68],[0,0,.9],[-.13,0,.68]
+        ]); break;
+        case "arc": {
+            const pts = [];
+            for(let i=0;i<=28;i++){ const a=(-Math.PI*.8)+(Math.PI*1.6*i/28); pts.push([Math.cos(a)*.75,Math.sin(a)*.75,0]); }
+            geometry = lineShape(pts); break;
+        }
+        case "octa": geometry = new THREE.EdgesGeometry(new THREE.OctahedronGeometry(.72,0)); break;
+        // Face rig control silhouettes: lightweight line geometry, no IK or deformation solver.
+        case "faceEye": geometry = lineShape([[-.75,0,0],[-.45,.28,0],[0,.38,0],[.45,.28,0],[.75,0,0],[.45,-.28,0],[0,-.38,0],[-.45,-.28,0]],true); break;
+        case "faceBrow": geometry = lineShape([[-.8,-.08,0],[-.45,.12,0],[0,.2,0],[.45,.12,0],[.8,-.08,0]]); break;
+        case "faceLid": geometry = lineShape([[-.8,0,0],[-.45,.18,0],[0,.23,0],[.45,.18,0],[.8,0,0]]); break;
+        case "facePupil": geometry = new THREE.CircleGeometry(.28,16); break;
+        case "faceMouth": geometry = lineShape([[-.8,.12,0],[-.4,-.08,0],[0,-.15,0],[.4,-.08,0],[.8,.12,0]]); break;
+        case "faceJaw": geometry = lineShape([[-.75,.45,0],[-.65,-.15,0],[-.35,-.55,0],[0,-.68,0],[.35,-.55,0],[.65,-.15,0],[.75,.45,0]]); break;
+        case "faceCheek": geometry = new THREE.EdgesGeometry(new THREE.SphereGeometry(.38,10,7)); break;
+        case "faceNose": geometry = lineShape([[0,.55,0],[-.25,-.2,0],[0,-.38,0],[.25,-.2,0]]); break;
+        default: geometry = new THREE.TorusGeometry(.72,.09,6,28);
+    }
+    rigGeometryCache.set(shape, geometry);
+    return geometry;
+}
+
+function rigMaterial(color, shape) {
+    const key = color + "|" + shape;
+    if (rigMaterialCache.has(key)) return rigMaterialCache.get(key);
+    const lineShape = ["square","cross","diamond","arrow","cube","pyramid","cone","axis","arc","octa","faceEye","faceBrow","faceLid","faceMouth","faceJaw","faceCheek","faceNose"].includes(shape);
+    const material = lineShape
+        ? new THREE.LineBasicMaterial({color, depthTest:false, depthWrite:false, transparent:true, opacity:.98})
+        : new THREE.MeshBasicMaterial({color, wireframe:shape==="sphere", transparent:true, opacity:.94, depthTest:false, depthWrite:false, side:THREE.DoubleSide});
+    rigMaterialCache.set(key, material);
+    return material;
+}
+
+function applyRigController(helper, shape, color, size) {
+    if (!helper || !helper.userData?.isBoneHelper) return false;
+    const bone = helper.userData.targetBone;
+    if (!bone) return false;
+
+    const old = helper.getObjectByName("__customRigShape");
+    if (old) {
+        helper.remove(old);
+        // Geometry/material are cached and shared by controllers; do not dispose here.
+    }
+
+    // Keep the imported helper structure intact, but visually replace its template meshes.
+    helper.children.forEach(child => {
+        if (child !== old && child.isMesh) child.visible = false;
+    });
+
+    const geometry = makeRigControllerGeometry(shape);
+    const material = rigMaterial(color, shape);
+    const lineShapes = ["square","cross","diamond","arrow","cube","pyramid","cone","axis","arc","octa","faceEye","faceBrow","faceLid","faceMouth","faceJaw","faceCheek","faceNose"];
+    const segmentedShapes = ["cube","pyramid","cone","axis","octa","faceCheek"];
+    const visual = lineShapes.includes(shape)
+        ? (segmentedShapes.includes(shape) ? new THREE.LineSegments(geometry, material) : new THREE.Line(geometry, material))
+        : new THREE.Mesh(geometry, material);
+
+    visual.name = "__customRigShape";
+    visual.userData.editorUI = true;
+    visual.userData.isRigControllerVisual = true;
+    visual.renderOrder = 10000;
+    visual.frustumCulled = false;
+    visual.scale.setScalar(Number(size) || 1);
+    helper.add(visual);
+
+    // A distinct visual offset prevents the controller from covering the bone origin.
+    visual.position.set(0, 0, 0);
+    helper.userData.rigShape = shape;
+    helper.userData.rigColor = color;
+    helper.userData.rigSize = Number(size) || 1;
+    bone.userData.rigShape = shape;
+    bone.userData.rigColor = color;
+    bone.userData.rigSize = Number(size) || 1;
+    bone.userData.rigController = {
+        type: "custom",
+        shape,
+        color,
+        size: Number(size) || 1,
+        ik: false
+    };
+    return true;
+}
+
+function getRigSelectedHelper() {
+    const candidate = (typeof selected !== "undefined" && selected) ? selected : null;
+    if (candidate?.userData?.isBoneHelper) return candidate;
+    if (candidate?.isBone) return boneHelpers.find(h => h.userData.targetBone === candidate) || null;
+    if (Array.isArray(selectedObjects)) {
+        const item = selectedObjects.find(o => o?.userData?.isBoneHelper || o?.isBone);
+        if (item?.userData?.isBoneHelper) return item;
+        if (item?.isBone) return boneHelpers.find(h => h.userData.targetBone === item) || null;
+    }
+    return null;
+}
+
+function applyRigSettingsToSelected() {
+    const helper = getRigSelectedHelper();
+    if (!helper) {
+        if (typeof logOrientation413 === "function") logOrientation413("Selecciona un controlador de hueso primero.");
+        return;
+    }
+    applyRigController(helper, rigShapeSelect.value, rigColorInput.value, rigSizeInput.value);
+}
+
+function applyRigSettingsToAll() {
+    const selectedHelper = getRigSelectedHelper();
+    const root = (typeof selected !== "undefined" && selected?.userData?.isGLTFRoot)
+        ? selected
+        : (selectedHelper?.userData?.model || (typeof selected !== "undefined" ? selected?.userData?.model : null));
+    const helpers = root?.userData?.boneHelpers || boneHelpers;
+    helpers.forEach(helper => applyRigController(helper, rigShapeSelect.value, rigColorInput.value, rigSizeInput.value));
+}
+
+rigApplySelectedBtn?.addEventListener("click", applyRigSettingsToSelected);
+rigApplyAllBtn?.addEventListener("click", applyRigSettingsToAll);
+
+// Build default custom controllers for newly imported rigs and restore controller metadata if present.
+function initializeRigControllers(model) {
+    const helpers = model?.userData?.boneHelpers || [];
+    helpers.forEach(helper => {
+        const bone = helper.userData.targetBone;
+        const data = bone?.userData?.rigController || {};
+        applyRigController(
+            helper,
+            data.shape || bone?.userData?.rigShape || "ring",
+            data.color || bone?.userData?.rigColor || "#ff9b38",
+            data.size || bone?.userData?.rigSize || 1
+        );
+    });
+}
+
+// ==============================================
+// GROUP CONTROLLERS: one control drives many objects / bones
+// ==============================================
+
+const rigGroups=[]; let activeRigGroup=null;
+function rigActualTarget(t){return t?.userData?.isBoneHelper&&t.userData.targetBone?t.userData.targetBone:t;}
+function getRigTargetsFromSelection(){
+ const a=[];if(Array.isArray(selectedObjects))a.push(...selectedObjects);if(selected)a.push(selected);
+ return [...new Set(a)].filter(o=>o?.isObject3D&&!o.userData?.editorUI&&!o.userData?.isRigGroupController&&!o.userData?.isRigControllerVisual);
+}
+function rigMakeGroupVisual(){const g=new THREE.Group();g.userData.isRigGroupController=true;g.userData.editorUI=true;g.userData.rigDrivers=[];g.userData.rigTargetUuids=[];return g;}
+function rigCaptureBase(t){if(!t.userData.rigDriverBase)t.userData.rigDriverBase={position:t.position.toArray(),quaternion:t.quaternion.toArray(),scale:t.scale.toArray()};}
+function rigRefreshDriverTargets(c){
+ c.userData.rigTargets=(c.userData.rigTargetUuids||[]).map(id=>scene.getObjectByProperty("uuid",id)).filter(Boolean);
+ c.userData.rigTargets.forEach(r=>rigCaptureBase(rigActualTarget(r)));
+}
+function rigAttachTargets(c,targets){
+ if(!c)return 0;
+ const ids=new Set(c.userData.rigTargetUuids||[]),before=ids.size;
+ (targets||[]).forEach(t=>{
+  if(t&&t!==c&&t.uuid&&!t.userData?.isRigGroupController&&!t.userData?.editorUI&&!t.userData?.isRigControllerVisual){
+   ids.add(t.uuid);rigCaptureBase(rigActualTarget(t));
+  }
+ });
+ c.userData.rigTargetUuids=[...ids];rigRefreshDriverTargets(c);rigRefreshDriverTargetSelect();rigRenderLinkedTargets();
+ return ids.size-before;
+}
+function rigCreateGroupController(){
+ const ts=getRigTargetsFromSelection();if(!ts.length){logOrientation413?.("Selecciona un objeto para convertirlo en controlador.");return;}
+ const c=ts[0];if(c.userData.isRigGroupController){activeRigGroup=c;rigRenderControllerSelect();rigSelectGroup();return;}
+ const name=document.getElementById("rigGroupName")?.value.trim()||"CTRL_Controller";
+ c.userData.isRigGroupController=true;c.userData.editorUI=false;c.userData.rigName=name;c.userData.rigTargetUuids=c.userData.rigTargetUuids||[];c.userData.rigDrivers=c.userData.rigDrivers||[];
+ c.userData.driverBase={position:c.position.toArray(),rotation:[c.rotation.x,c.rotation.y,c.rotation.z],scale:c.scale.toArray()};c.name=name;
+ rigGroups.push(c);activeRigGroup=c;rigRenderControllerSelect();rigSelectGroup();rigCloseFloatPopups();scheduleProjectAutosave?.();
+}
+function rigRenderControllerSelect(){
+ const s=document.getElementById("rigControllerSelect");if(!s)return;const old=activeRigGroup?.uuid||s.value;s.innerHTML='<option value="">Selecciona controlador...</option>';
+ rigGroups.filter(c=>c?.parent).forEach(c=>{const o=document.createElement("option");o.value=c.uuid;o.textContent=c.userData.rigName||c.name||"Controlador";s.appendChild(o);});
+ if([...s.options].some(o=>o.value===old))s.value=old;
+}
+function rigActivateControllerById(id){activeRigGroup=rigGroups.find(c=>c.uuid===id)||null;if(activeRigGroup){rigRefreshDriverTargets(activeRigGroup);rigSelectGroup();}else{rigRefreshDriverTargetSelect();rigRenderDriverList();rigRenderLinkedTargets();}}
+function rigAddSelectedTargets(){
+ if(!activeRigGroup){logOrientation413?.("Primero elige un controlador en la lista.");return;}
+ const ts=getRigTargetsFromSelection().filter(t=>t!==activeRigGroup);
+ if(!ts.length){logOrientation413?.("Selecciona uno o varios objetos/huesos en la escena.");return;}
+ const added=rigAttachTargets(activeRigGroup,ts);
+ rigApplyDrivers(activeRigGroup);rigRenderLinkedTargets();scheduleProjectAutosave?.();
+ logOrientation413?.(added?`Añadidos ${added} elemento(s) a ${activeRigGroup.userData.rigName||activeRigGroup.name}. Total: ${(activeRigGroup.userData.rigTargetUuids||[]).length}.`:"Esos elementos ya estaban vinculados a este controlador.");
+}
+function rigRemoveSelectedTargets(){if(!activeRigGroup)return;const ids=new Set(getRigTargetsFromSelection().map(t=>t.uuid));activeRigGroup.userData.rigTargetUuids=(activeRigGroup.userData.rigTargetUuids||[]).filter(id=>!ids.has(id));rigRefreshDriverTargets(activeRigGroup);rigRefreshDriverTargetSelect();rigRenderLinkedTargets();rigApplyDrivers(activeRigGroup);scheduleProjectAutosave?.();}
+function rigRenderLinkedTargets(){
+ const el=document.getElementById("rigLinkedTargets");if(!el)return;
+ const ts=activeRigGroup?.userData.rigTargets||[];
+ el.textContent=ts.length?`Objetos controlados (${ts.length}): `+ts.map(t=>t.name||t.type).join(", "):"Sin objetos controlados. Puedes añadir varios sin quitar los anteriores.";
+}
+function rigSelectGroup(){if(!activeRigGroup?.parent)return;transform.attach(activeRigGroup);transform.setMode("translate");rigRefreshDriverTargetSelect();rigRenderDriverList();rigRenderLinkedTargets();}
+function rigDeleteGroup(){if(!activeRigGroup)return;const c=activeRigGroup;if(transform.object===c)transform.detach();c.userData.isRigGroupController=false;delete c.userData.rigName;delete c.userData.rigTargetUuids;delete c.userData.rigTargets;delete c.userData.rigDrivers;delete c.userData.driverBase;rigGroups.splice(rigGroups.indexOf(c),1);activeRigGroup=null;rigRenderControllerSelect();rigRefreshDriverTargetSelect();rigRenderDriverList();rigRenderLinkedTargets();scheduleProjectAutosave?.();}
+function rigEase(t,e){t=THREE.MathUtils.clamp(t,0,1);return e==="smooth"?t*t*(3-2*t):e==="easeIn"?t*t:e==="easeOut"?1-(1-t)*(1-t):t;}
+function rigApplyDrivers(c){
+ if(!c?.userData?.isRigGroupController)return;
+ const axisIndex=a=>a==="X"?0:a==="Y"?1:2;
+ const targets=c.userData.rigTargets||[];
+ // Cada objetivo parte de su transformacion base y acumula sus propias reglas.
+ const states=new Map();
+ targets.forEach(r=>{
+  const t=rigActualTarget(r),b=t?.userData?.rigDriverBase;
+  if(!t||!b)return;
+  states.set(r.uuid,{t,b,position:b.position.slice(),scale:b.scale.slice(),rotation:new THREE.Euler().setFromQuaternion(new THREE.Quaternion().fromArray(b.quaternion),"XYZ")});
+ });
+ const base=c.userData.driverBase||{position:c.position.toArray(),rotation:[c.rotation.x,c.rotation.y,c.rotation.z],scale:c.scale.toArray()};
+ (c.userData.rigDrivers||[]).forEach(d=>{
+  const i=axisIndex(d.inputAxis),axisKey=d.inputAxis.toLowerCase();
+  const input=d.inputType==="position"?c.position.getComponent(i)-base.position[i]:d.inputType==="scale"?c.scale.getComponent(i)/(base.scale[i]||1)-1:(c.rotation[axisKey]-base.rotation[i]);
+  const f=rigEase((input-d.inputMin)/((d.inputMax-d.inputMin)||1),d.ease),v=d.outputMin+(d.outputMax-d.outputMin)*f;
+  const refs=d.targetUuid==="*"?targets:targets.filter(r=>r.uuid===d.targetUuid);
+  refs.forEach(r=>{
+   const st=states.get(r.uuid);if(!st)return;const j=axisIndex(d.outputAxis),key=d.outputAxis.toLowerCase();
+   if(d.action==="position")st.position[j]+=v;
+   else if(d.action==="rotation")st.rotation[key]+=v;
+   else st.scale[j]*=d.outputUnit==="factor"?v:1+v;
+  });
+ });
+ states.forEach(st=>{st.t.position.fromArray(st.position);st.t.quaternion.setFromEuler(st.rotation);st.t.scale.fromArray(st.scale);});
+}
+// Evalúa todos los controladores en cada frame, después de que las animaciones
+// y TransformControls hayan actualizado sus transforms.
+function rigUpdateAllControllers(){
+ rigGroups.forEach(c=>{
+  if(!c || !c.parent || !c.userData?.isRigGroupController) return;
+  rigApplyDrivers(c);
+ });
+}
+function rigRefreshDriverTargetSelect(){const s=document.getElementById("rigDriverTarget");if(!s)return;const prev=s.value;s.innerHTML='<option value="">Selecciona un objeto controlado...</option><option value="*">Todos los vinculados (opcional)</option>';(activeRigGroup?.userData.rigTargets||[]).forEach(t=>{const o=document.createElement("option");o.value=t.uuid;o.textContent=t.name||t.type;s.appendChild(o);});if([...s.options].some(o=>o.value===prev))s.value=prev;}
+function rigRenderDriverList(){
+ const el=document.getElementById("rigDriverList");if(!el)return;el.innerHTML="";(activeRigGroup?.userData.rigDrivers||[]).forEach((d,i)=>{const row=document.createElement("div");row.style.cssText="display:flex;gap:5px;align-items:center;background:#30343b;padding:6px;border-radius:5px";
+ const label=document.createElement("span");label.style.flex="1";const targetName=d.targetUuid==="*"?"Todos":((activeRigGroup?.userData.rigTargets||[]).find(t=>t.uuid===d.targetUuid)?.name||"Objeto");label.textContent=`[${targetName}] ${d.inputType}.${d.inputAxis} ${d.inputMin}→${d.inputMax} ⇒ ${d.action}.${d.outputAxis} ${d.outputMin}→${d.outputMax}`;
+ const del=document.createElement("button");del.textContent="×";del.onclick=()=>{activeRigGroup.userData.rigDrivers.splice(i,1);rigApplyDrivers(activeRigGroup);rigRenderDriverList();scheduleProjectAutosave?.();};row.append(label,del);el.append(row);});
+}
+function rigAddDriver(){
+ if(!activeRigGroup){logOrientation413?.("Selecciona un controlador primero.");return;}const v=id=>document.getElementById(id)?.value;
+ const inputType=v("rigDriverInput"),inputAxis=v("rigDriverAxis"),action=v("rigDriverAction"),outputAxis=v("rigDriverOutputAxis");let inputMin=Number(v("rigDriverMin")),inputMax=Number(v("rigDriverMax")),outputMin=Number(v("rigDriverOutputMin")),outputMax=Number(v("rigDriverOutputMax"));
+ if(v("rigDriverUnit")==="deg"&&inputType==="rotation"){inputMin*=Math.PI/180;inputMax*=Math.PI/180;}if(v("rigDriverUnit")==="percent"&&inputType==="scale"){inputMin/=100;inputMax/=100;}
+ if(action==="rotation"&&v("rigDriverOutputUnit")==="deg"){outputMin*=Math.PI/180;outputMax*=Math.PI/180;}if(action==="scale"&&v("rigDriverOutputUnit")==="percent"){outputMin/=100;outputMax/=100;}
+ if(![inputMin,inputMax,outputMin,outputMax].every(Number.isFinite)||inputMin===inputMax){alert("Configura un rango válido (el valor inicial y final deben ser distintos).");return;}
+ const targetUuid=v("rigDriverTarget");if(!targetUuid){alert("Selecciona a qué objeto controlado se aplicará esta regla.");return;}
+ activeRigGroup.userData.rigDrivers.push({inputType,inputAxis,inputMin,inputMax,action,outputAxis,outputMin,outputMax,outputUnit:v("rigDriverOutputUnit"),ease:v("rigDriverEase"),targetUuid:v("rigDriverTarget")||""});rigApplyDrivers(activeRigGroup);rigRenderDriverList();scheduleProjectAutosave?.();
+}
+function rigOpenFloatPopup(id){document.getElementById("rigFloatBackdrop").style.display="block";document.querySelectorAll(".rigFloatPopup").forEach(p=>p.style.display="none");const p=document.getElementById(id);if(p)p.style.display="grid";}
+function rigCloseFloatPopups(){document.getElementById("rigFloatBackdrop")?.style.setProperty("display","none");document.querySelectorAll(".rigFloatPopup").forEach(p=>p.style.display="none");}
+document.getElementById("openRigController")?.addEventListener("click",()=>rigOpenFloatPopup("rigControllerPopup"));
+document.getElementById("openRigControlled")?.addEventListener("click",()=>{rigRenderControllerSelect();rigOpenFloatPopup("rigControlledPopup");});
+document.getElementById("rigFloatBackdrop")?.addEventListener("click",rigCloseFloatPopups);
+document.querySelectorAll("[data-rig-close]").forEach(b=>b.addEventListener("click",rigCloseFloatPopups));
+document.getElementById("rigAddDriver")?.addEventListener("click",rigAddDriver);
+document.getElementById("rigClearDrivers")?.addEventListener("click",()=>{if(activeRigGroup){activeRigGroup.userData.rigDrivers=[];rigApplyDrivers(activeRigGroup);rigRenderDriverList();scheduleProjectAutosave?.();}});
+document.getElementById("rigCreateGroup")?.addEventListener("click",rigCreateGroupController);
+document.getElementById("rigAddTargets")?.addEventListener("click",rigAddSelectedTargets);
+document.getElementById("rigRemoveTargets")?.addEventListener("click",rigRemoveSelectedTargets);
+document.getElementById("rigSelectController")?.addEventListener("click",rigSelectGroup);
+document.getElementById("rigDeleteController")?.addEventListener("click",rigDeleteGroup);
+document.getElementById("rigControllerSelect")?.addEventListener("change",e=>{rigActivateControllerById(e.target.value);});
+transform.addEventListener("objectChange",()=>{if(transform.object?.userData?.isRigGroupController)rigApplyDrivers(transform.object);});
+function serializeRigDrivers(){return rigGroups.filter(c=>c?.parent).map(c=>({uuid:c.uuid,name:c.userData.rigName,targetUuids:c.userData.rigTargetUuids||[],drivers:c.userData.rigDrivers||[],driverBase:c.userData.driverBase}));}
+function restoreRigDrivers(data,uuidMap){
+ rigGroups.length=0;activeRigGroup=null;(data||[]).forEach(d=>{const c=uuidMap.get(d.uuid);if(!c)return;c.userData.isRigGroupController=true;c.userData.rigName=d.name||c.name;c.userData.rigTargetUuids=d.targetUuids||[];c.userData.rigDrivers=d.drivers||[];c.userData.driverBase=d.driverBase||{position:c.position.toArray(),rotation:[c.rotation.x,c.rotation.y,c.rotation.z],scale:c.scale.toArray()};rigGroups.push(c);rigRefreshDriverTargets(c);});
+ rigRenderControllerSelect();rigRefreshDriverTargetSelect();rigRenderDriverList();rigRenderLinkedTargets();
+}
 const openBonePanelBtn =
     document.getElementById("openBonePanelBtn");
 
@@ -13926,10 +14493,10 @@ function forceUIReset() {
         el.remove();
     });
 
-    // liberar selección accidental
-    if (document.activeElement) {
-        document.activeElement.blur();
-    }
+    // No desenfocar el elemento activo al soltar el puntero.
+    // Hacer blur() aquí cerraba inmediatamente los <select> en móviles
+    // y escritorio, impidiendo abrir sus listas nativas.
+    // El foco de inputs, selects, botones y demás controles se conserva.
 }
 setInterval(() => {
     if (isDraggingOutliner) {
@@ -14324,6 +14891,8 @@ function removeNode(node){
     node.remove();
 
     drawConnections();
+    if(typeof setViewportMode === "function") setViewportMode(viewportMode);
+    scheduleProjectAutosave();
 }
 
 function createNode(name,x,y){
@@ -14464,6 +15033,30 @@ else if(name === "Reflection"){
     >
     `;
 }
+
+    else if(name === "Roughness"){
+        bodyHTML = `
+        <div class="nodeLabel">Rugosidad</div>
+        <input type="range" class="roughnessSlider" min="0" max="1" step="0.01" value="0.65">
+        <div class="nodeValue"><span>Suave</span><b class="roughnessValue">0.65</b><span>Mate</span></div>
+        `;
+    }
+    else if(name === "Metalness"){
+        bodyHTML = `
+        <div class="nodeLabel">Metalizado</div>
+        <input type="range" class="metalnessSlider" min="0" max="1" step="0.01" value="0.25">
+        <div class="nodeValue"><span>No metal</span><b class="metalnessValue">0.25</b><span>Metal</span></div>
+        `;
+    }
+    else if(name === "Emission"){
+        bodyHTML = `
+        <div class="nodeLabel">Color emisivo</div>
+        <input type="color" class="emissionColor" value="#ff8a32">
+        <div class="nodeLabel" style="margin-top:8px">Intensidad</div>
+        <input type="range" class="emissionIntensity" min="0" max="5" step="0.05" value="1">
+        <div class="nodeValue"><span>0</span><b class="emissionValue">1.00</b><span>5</span></div>
+        `;
+    }
     else if(name === "Color"){
 
         bodyHTML = `
@@ -14724,52 +15317,80 @@ if (name === "Noise") {
         });
     }
 
+
+    // MATERIAL PARAMETER NODES
+    if(["Roughness","Metalness","Emission"].includes(name)){
+        const applyToConnectedObjects = () => {
+            const linkedObjects = connections
+                .filter(c => c.from.closest(".node") === node)
+                .map(c => c.to.closest(".node").object3D)
+                .filter(Boolean);
+            linkedObjects.forEach(obj => obj.traverse(child => {
+                if(!child.isMesh || !child.material) return;
+                const materials = Array.isArray(child.material) ? child.material : [child.material];
+                materials.forEach(material => {
+                    if(!material.isMeshStandardMaterial && !material.isMeshPhysicalMaterial){
+                        const converted = new THREE.MeshStandardMaterial({
+                            color: material.color || 0xffffff,
+                            map: material.map || null,
+                            transparent: material.transparent,
+                            opacity: material.opacity
+                        });
+                        child.material = converted;
+                    }
+                    const mats = Array.isArray(child.material) ? child.material : [child.material];
+                    mats.forEach(mat => {
+                        if(name === "Roughness") mat.roughness = Number(node.querySelector(".roughnessSlider").value);
+                        if(name === "Metalness") mat.metalness = Number(node.querySelector(".metalnessSlider").value);
+                        if(name === "Emission"){
+                            mat.emissive.set(node.querySelector(".emissionColor").value);
+                            mat.emissiveIntensity = Number(node.querySelector(".emissionIntensity").value);
+                        }
+                        mat.needsUpdate = true;
+                    });
+                });
+            }));
+        };
+        const controls = node.querySelectorAll("input");
+        controls.forEach(control => control.addEventListener("input", () => {
+            const value = name === "Roughness"
+                ? node.querySelector(".roughnessSlider").value
+                : name === "Metalness"
+                    ? node.querySelector(".metalnessSlider").value
+                    : node.querySelector(".emissionIntensity").value;
+            const valueEl = node.querySelector(".roughnessValue,.metalnessValue,.emissionValue");
+            if(valueEl) valueEl.textContent = Number(value).toFixed(2);
+            applyToConnectedObjects();
+        }));
+        node._applyNode = applyToConnectedObjects;
+    }
+
     // =========================
     // COLOR APPLY
     // =========================
 
     if(name === "Color"){
-
-        const colorInput =
-        node.querySelector(".colorInput");
-
-        colorInput.addEventListener(
-        "input",
-        ()=>{
-
-            connections.forEach(c=>{
-
-                const fromNode =
-                c.from.closest(".node");
-
-                const toNode =
-                c.to.closest(".node");
-
-                if(fromNode !== node)
-                return;
-
-                if(!toNode.object3D)
-                return;
-
-                const obj =
-                toNode.object3D;
-
-                obj.traverse(child=>{
-
-                    if(child.material){
-
-                        child.material.color
-                        .set(
-                            colorInput.value
-                        );
-                    }
+        const colorInput = node.querySelector(".colorInput");
+        const applyColorToConnectedObjects = () => {
+            connections.forEach(c => {
+                if(c.from.closest(".node") !== node) return;
+                const obj = c.to.closest(".node")?.object3D;
+                if(!obj) return;
+                obj.traverse(child => {
+                    if(!child.isMesh || !child.material) return;
+                    const mats = Array.isArray(child.material) ? child.material : [child.material];
+                    mats.forEach(mat => {
+                        if(mat.color) mat.color.set(colorInput.value);
+                        mat.needsUpdate = true;
+                    });
                 });
             });
-        });
+        };
+        colorInput.addEventListener("input", applyColorToConnectedObjects);
+        node._applyNode = applyColorToConnectedObjects;
     }
 
-    // =========================
-    // STOP PROPAGATION
+        // STOP PROPAGATION
     // =========================
 
     node
@@ -14790,6 +15411,7 @@ function createObjectNode(obj,name,x,y){
     document.createElement("div");
 
     node.className="node";
+    node.dataset.type = "Object";
 
     node.style.left=x+"px";
 
@@ -15025,13 +15647,18 @@ if(
         };
 
         applyReflection();
-
-        slider.addEventListener(
-        "input",
-        applyReflection
-        );
+        fromNode._applyNode = applyReflection;
+        slider.addEventListener("input", applyReflection);
     }
 }
+
+                if(
+                    ["Roughness","Metalness","Emission"].includes(fromType) &&
+                    toType === "Object"
+                ){
+                    if(typeof fromNode._applyNode === "function") fromNode._applyNode();
+                }
+
                 if (
                     fromType === "Color" &&
                     toType === "Object"
@@ -15241,6 +15868,20 @@ reflectionBtn.onclick = ()=>{
 };
 
 nodeList.appendChild(reflectionBtn);
+
+// Extra material nodes
+[
+    {name:"Roughness", label:"Roughness"},
+    {name:"Metalness", label:"Metalness"},
+    {name:"Emission", label:"Emission"}
+].forEach(item=>{
+    const btn = document.createElement("div");
+    btn.className = "menuItem";
+    btn.textContent = item.label;
+    btn.onclick = () => createNode(item.name,center().x,center().y);
+    nodeList.appendChild(btn);
+});
+
     // =========================
     // COLOR BUTTON
     // =========================
@@ -15436,23 +16077,9 @@ function animate(){
         child.lookAt(gizmoCamera.position);
     }
 });
+// One helper synchronization pass per frame. Avoid repeated world-matrix
+// updates and per-frame Quaternion allocations, which caused viewport stutter.
 updateBoneHelpers();
-boneHelpers.forEach(helper => {
-
-    const bone =
-        helper.userData.targetBone;
-
-    if(!bone) return;
-
-    bone.updateMatrixWorld(true);
-
-helper.position.set(0, 0, 0);
-helper.rotation.set(0, 0, 0);
-    bone.getWorldQuaternion(
-        helper.quaternion
-    );
-
-});
 updateBoneLines();
 updateWater();
 updateFireParticles();
@@ -15463,10 +16090,11 @@ boneHelpers.forEach(helper => {
             helper.position
         );
 
-    const scale =
-        distance * boneDisplayScale;
-
-    helper.scale.setScalar(scale);
+    const scale = distance * boneDisplayScale;
+    if (Math.abs((helper.userData._lastRigScale || 0) - scale) > 0.002) {
+        helper.scale.setScalar(scale);
+        helper.userData._lastRigScale = scale;
+    }
 
 });
 objects.forEach(obj => {
@@ -15645,6 +16273,10 @@ objects.forEach(obj => {
             viewportMode !== "render";
     }
 });
+// Drivers: detectar movimiento del controlador venga de keyframes/animación
+// o de la manipulación directa con TransformControls.
+rigUpdateAllControllers();
+
 if (usingSceneCamera && activeSceneCamera) {
     billboardObjects.forEach(obj => {
 
@@ -15666,6 +16298,719 @@ if (usingSceneCamera && activeSceneCamera) {
 }
     
 }
+
+/* =========================================================
+   PROJECT SAVE / OPEN / AUTOSAVE
+   ========================================================= */
+let projectSkyboxDataURL = null;
+let projectSkyboxReadPromise = Promise.resolve(null);
+
+const PROJECT_DB_NAME = "Toaster1DProjects";
+const PROJECT_STORE_NAME = "projects";
+const AUTOSAVE_PROJECT_ID = "__toaster1d_autosave__";
+let projectDbPromise = null;
+let activeProjectId = null;
+let activeProjectName = "Proyecto sin título";
+let autosaveTimer = null;
+let autosaveBusy = false;
+let lastProjectSaveAt = 0;
+
+function openProjectDb(){
+    if(!window.indexedDB) return Promise.reject(new Error("Este navegador no permite guardar proyectos localmente."));
+    if(!projectDbPromise){
+        projectDbPromise = new Promise((resolve,reject)=>{
+            const request = indexedDB.open(PROJECT_DB_NAME,1);
+            request.onupgradeneeded = ()=>{
+                const db = request.result;
+                if(!db.objectStoreNames.contains(PROJECT_STORE_NAME)){
+                    db.createObjectStore(PROJECT_STORE_NAME,{keyPath:"id"});
+                }
+            };
+            request.onsuccess = ()=>resolve(request.result);
+            request.onerror = ()=>reject(request.error || new Error("No se pudo abrir el almacenamiento de proyectos."));
+        });
+    }
+    return projectDbPromise;
+}
+
+function cleanProjectUserData(value,seen=new WeakSet()){
+    if(value === null || value === undefined) return value;
+    if(typeof value === "function" || typeof value === "symbol") return undefined;
+    if(typeof value !== "object") return value;
+    if(value.isObject3D || value.isTexture || value.isMaterial || value.isBufferGeometry) return undefined;
+    if(seen.has(value)) return undefined;
+    seen.add(value);
+    if(Array.isArray(value)){
+        const result = value.map(item=>cleanProjectUserData(item,seen)).filter(item=>item!==undefined);
+        seen.delete(value);
+        return result;
+    }
+    const result = {};
+    for(const [key,item] of Object.entries(value)){
+        // Object references are stored separately and reconnected after loading.
+        if(["light","lightTarget","camera","dir","parts"].includes(key)) continue;
+        const cleaned = cleanProjectUserData(item,seen);
+        if(cleaned !== undefined) result[key] = cleaned;
+    }
+    seen.delete(value);
+    return result;
+}
+
+function serializeProjectRoot(root){
+    const originals = [];
+    root.traverse(node=>{
+        originals.push([node,node.userData]);
+        node.userData = cleanProjectUserData(node.userData || {});
+    });
+    try{
+        return root.toJSON();
+    }finally{
+        originals.forEach(([node,data])=>{ node.userData = data; });
+    }
+}
+
+function getProjectRootsAndLinks(){
+    const roots = new Set();
+    const links = [];
+    const addRoot = object=>{
+        if(!object || object === scene) return;
+        let root = object;
+        while(root.parent && root.parent !== scene) root = root.parent;
+        if(root.parent === scene) roots.add(root);
+    };
+    const linkObjects = new Set();
+    objects.forEach(object=>{
+        if(!object) return;
+        addRoot(object);
+        object.traverse(node=>{
+            const data = node.userData || {};
+            if(data.light && data.light.isLight){
+                addRoot(data.light);
+                addRoot(data.lightTarget || data.light.target);
+                links.push({owner:node.uuid,light:data.light.uuid,target:(data.lightTarget || data.light.target || {}).uuid || null});
+                linkObjects.add(node);
+            }
+            if(data.camera && data.camera.isCamera){
+                links.push({owner:node.uuid,camera:data.camera.uuid});
+                linkObjects.add(node);
+            }
+        });
+    });
+    return {roots:[...roots],links};
+}
+
+function serializeNodeSystem(){
+    if(typeof canvas === "undefined" || typeof connections === "undefined") return null;
+    const nodes = [...canvas.querySelectorAll(".node")];
+    const nodeIndex = new Map(nodes.map((node,index)=>[node,index]));
+    return {
+        scale:typeof scale === "number" ? scale : 1,
+        nodes:nodes.map(node=>({
+            type:node.dataset.type || (node.object3D ? "Object" : "Object"),
+            x:parseFloat(node.style.left) || 0,
+            y:parseFloat(node.style.top) || 0,
+            objectUuid:node.object3D?.uuid || null,
+            values:[...node.querySelectorAll("input,select,textarea")].map(el=>({
+                selector:el.className ? "."+String(el.className).trim().split(/\\s+/).join(".") : el.tagName.toLowerCase(),
+                type:el.type || "",
+                value:el.value,
+                checked:!!el.checked
+            }))
+        })),
+        connections:connections.map(connection=>({
+            from:nodeIndex.get(connection.from.closest(".node")),
+            to:nodeIndex.get(connection.to.closest(".node"))
+        })).filter(link=>Number.isInteger(link.from) && Number.isInteger(link.to))
+    };
+}
+
+function restoreNodeSystem(data, uuidMap){
+    if(!data || typeof canvas === "undefined") return;
+    canvas.querySelectorAll(".node").forEach(node=>node.remove());
+    connections = [];
+    const restoredNodes = [];
+    (data.nodes || []).forEach(item=>{
+        const object = item.objectUuid ? uuidMap.get(item.objectUuid) : null;
+        let node;
+        if(item.type === "Object" && object){
+            createObjectNode(object, object.name || object.userData?.name || object.type, item.x, item.y);
+            node = canvas.lastElementChild;
+            node.dataset.type = "Object";
+        }else{
+            createNode(item.type || "Object", item.x, item.y);
+            node = canvas.lastElementChild;
+        }
+        if(!node) return;
+        (item.values || []).forEach(saved=>{
+            let el = null;
+            if(saved.selector && saved.selector.startsWith(".")){
+                el = node.querySelector(saved.selector);
+            }
+            if(!el) return;
+            if(el.type === "checkbox" || el.type === "radio") el.checked = !!saved.checked;
+            else el.value = saved.value;
+            el.dispatchEvent(new Event("input",{bubbles:true}));
+            el.dispatchEvent(new Event("change",{bubbles:true}));
+        });
+        restoredNodes.push(node);
+    });
+    (data.connections || []).forEach(link=>{
+        const fromNode = restoredNodes[link.from];
+        const toNode = restoredNodes[link.to];
+        const from = fromNode?.querySelector(".output");
+        const to = toNode?.querySelector(".input");
+        if(from && to) connections.push({from,to});
+    });
+    if(Number.isFinite(data.scale)) scale = data.scale;
+    update();
+    drawConnections();
+}
+
+async function restoreProjectSkybox(dataURL){
+    projectSkyboxDataURL = dataURL || null;
+    if(!dataURL){
+        scene.background = new THREE.Color(0x3a3a3a);
+        scene.environment = null;
+        return;
+    }
+    await new Promise((resolve,reject)=>{
+        new THREE.TextureLoader().load(dataURL,texture=>{
+            texture.mapping = THREE.EquirectangularReflectionMapping;
+            texture.colorSpace = THREE.SRGBColorSpace;
+            scene.background = texture;
+            scene.environment = texture;
+            resolve();
+        },undefined,reject);
+    });
+}
+
+function restoreSceneSettings(settings){
+    if(!settings) return;
+    if(settings.ambient){
+        ambientLight.color.setHex(settings.ambient.color ?? 0xffffff);
+        ambientLight.intensity = Number(settings.ambient.intensity ?? 1);
+        ambientIntensity.value = String(ambientLight.intensity);
+    }
+    if(settings.directional){
+        dir.color.setHex(settings.directional.color ?? 0xffffff);
+        dir.intensity = Number(settings.directional.intensity ?? 2);
+        if(Array.isArray(settings.directional.position)) dir.position.fromArray(settings.directional.position);
+        dir.castShadow = !!settings.directional.castShadow;
+        if(dir.shadow && Number.isFinite(settings.directional.shadowRadius)) dir.shadow.radius = settings.directional.shadowRadius;
+    }
+    if(settings.renderer){
+        const r = settings.renderer;
+        renderer.shadowMap.enabled = !!r.shadowMapEnabled;
+        if(Number.isFinite(r.shadowMapType)) renderer.shadowMap.type = r.shadowMapType;
+        if(Number.isFinite(r.pixelRatio)) renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, r.pixelRatio));
+        if(r.outputColorSpace) renderer.outputColorSpace = r.outputColorSpace;
+        if(Number.isFinite(r.toneMapping)) renderer.toneMapping = r.toneMapping;
+        if(Number.isFinite(r.toneMappingExposure)) renderer.toneMappingExposure = r.toneMappingExposure;
+        renderer.shadowMap.needsUpdate = true;
+    }
+    if(settings.controls){
+        const shadowType = document.getElementById("shadowType");
+        const shadowBlur = document.getElementById("shadowBlur");
+        if(shadowType) shadowType.value = settings.controls.shadowType || "soft";
+        if(shadowBlur) shadowBlur.value = settings.controls.shadowBlur || "4";
+    }
+    if(typeof settings.gridVisible === "boolean") grid.visible = settings.gridVisible;
+    if(settings.viewportMode && typeof setViewportMode === "function") setViewportMode(settings.viewportMode);
+}
+
+function buildProjectSnapshot(name,id){
+    const collected = getProjectRootsAndLinks();
+    const rootData = collected.roots.map(root=>serializeProjectRoot(root));
+    const selectedId = selected && selected.uuid ? selected.uuid : null;
+    return {
+        id,
+        name,
+        updatedAt:Date.now(),
+        version:1,
+        roots:rootData,
+        objectUuids:objects.filter(Boolean).map(object=>object.uuid),
+        links:collected.links,
+        camera:{
+            position:camera.position.toArray(),
+            quaternion:camera.quaternion.toArray(),
+            zoom:camera.zoom,
+            target:orbit.target.toArray()
+        },
+        timeline:{
+            currentFrame,
+            startFrame,
+            endFrame,
+            fps:Number.parseInt(fpsInput.value,10) || fps || 24
+        },
+        background:scene.background && scene.background.isColor ? scene.background.getHex() : 0x3a3a3a,
+        sceneSettings:{
+            skyboxDataURL:projectSkyboxDataURL,
+            ambient:{
+                color:ambientLight.color.getHex(),
+                intensity:ambientLight.intensity
+            },
+            directional:{
+                color:dir.color.getHex(),
+                intensity:dir.intensity,
+                position:dir.position.toArray(),
+                castShadow:dir.castShadow,
+                shadowRadius:dir.shadow && dir.shadow.radius
+            },
+            renderer:{
+                shadowMapEnabled:renderer.shadowMap.enabled,
+                shadowMapType:renderer.shadowMap.type,
+                pixelRatio:renderer.getPixelRatio(),
+                outputColorSpace:renderer.outputColorSpace,
+                toneMapping:renderer.toneMapping,
+                toneMappingExposure:renderer.toneMappingExposure
+            },
+            viewportMode:typeof viewportMode !== "undefined" ? viewportMode : "solid",
+            gridVisible:grid.visible,
+            controls:{
+                ambientIntensity:ambientIntensity.value,
+                shadowType:document.getElementById("shadowType")?.value || "soft",
+                shadowBlur:document.getElementById("shadowBlur")?.value || "4"
+            }
+        },
+        nodeSystem:serializeNodeSystem(),
+        rigDrivers:serializeRigDrivers(),
+        selectedId
+    };
+}
+
+async function putProjectRecord(record){
+    const db = await openProjectDb();
+    await new Promise((resolve,reject)=>{
+        const tx = db.transaction(PROJECT_STORE_NAME,"readwrite");
+        tx.objectStore(PROJECT_STORE_NAME).put(record);
+        tx.oncomplete = resolve;
+        tx.onerror = ()=>reject(tx.error || new Error("No se pudo guardar el proyecto."));
+        tx.onabort = ()=>reject(tx.error || new Error("Se canceló el guardado."));
+    });
+}
+
+async function getProjectRecord(id){
+    const db = await openProjectDb();
+    return new Promise((resolve,reject)=>{
+        const tx = db.transaction(PROJECT_STORE_NAME,"readonly");
+        const request = tx.objectStore(PROJECT_STORE_NAME).get(id);
+        request.onsuccess = ()=>resolve(request.result || null);
+        request.onerror = ()=>reject(request.error || new Error("No se pudo leer el proyecto."));
+    });
+}
+
+async function listSavedProjects(){
+    const db = await openProjectDb();
+    return new Promise((resolve,reject)=>{
+        const tx = db.transaction(PROJECT_STORE_NAME,"readonly");
+        const request = tx.objectStore(PROJECT_STORE_NAME).getAll();
+        request.onsuccess = ()=>resolve((request.result || []).filter(item=>item.id !== AUTOSAVE_PROJECT_ID).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)));
+        request.onerror = ()=>reject(request.error || new Error("No se pudieron listar los proyectos."));
+    });
+}
+
+async function saveNamedProject(name){
+    await projectSkyboxReadPromise;
+    const cleanName = String(name || "").trim().slice(0,60);
+    if(!cleanName) throw new Error("Escribe un nombre para el proyecto.");
+    const id = activeProjectId || ((crypto.randomUUID && crypto.randomUUID()) || ("project-"+Date.now()+"-"+Math.floor(Math.random()*100000)));
+    const record = buildProjectSnapshot(cleanName,id);
+    await putProjectRecord(record);
+    activeProjectId = id;
+    activeProjectName = cleanName;
+    await updateProjectList();
+    return record;
+}
+
+function updateAutosaveLabel(message){
+    const label = document.getElementById("projectAutosaveIndicator");
+    if(label) label.textContent = message;
+}
+
+async function performAutosave(){
+    if(autosaveBusy || !scene || !objects) return;
+    autosaveBusy = true;
+    try{
+        await projectSkyboxReadPromise;
+        const record = buildProjectSnapshot(activeProjectName,AUTOSAVE_PROJECT_ID);
+        await putProjectRecord(record);
+        lastProjectSaveAt = Date.now();
+        updateAutosaveLabel("Autoguardado · " + new Date(lastProjectSaveAt).toLocaleTimeString());
+    }catch(error){
+        console.warn("Autoguardado de proyecto fallido:",error);
+        updateAutosaveLabel("No se pudo autoguardar");
+    }finally{
+        autosaveBusy = false;
+    }
+}
+
+function scheduleProjectAutosave(){
+    if(autosaveTimer) clearTimeout(autosaveTimer);
+    autosaveTimer = setTimeout(()=>performAutosave(),1800);
+}
+
+function clearCurrentProjectObjects(){
+    transform.detach();
+    const keep = new Set([transform,ambientLight,dir,grid,spawn]);
+    scene.children.slice().forEach(child=>{
+        if(!keep.has(child)) scene.remove(child);
+    });
+    objects.length = 0;
+    lights.length = 0;
+    sceneCameras.length = 0;
+    selected = null;
+    selectedObjects = [];
+    selectionGroup = null;
+    selectionOutline = null;
+    activeSceneCamera = null;
+    usingSceneCamera = false;
+    if(typeof refreshOutliner === "function") refreshOutliner();
+}
+
+async function loadProjectRecord(record){
+    if(!record || !Array.isArray(record.roots)) throw new Error("El proyecto no contiene datos válidos.");
+    clearCurrentProjectObjects();
+    const objectLoader = new THREE.ObjectLoader();
+    const loadedRoots = [];
+    for(const rootJson of record.roots){
+        const root = objectLoader.parse(rootJson);
+        scene.add(root);
+        loadedRoots.push(root);
+    }
+    const uuidMap = new Map();
+    loadedRoots.forEach(root=>root.traverse(node=>uuidMap.set(node.uuid,node)));
+    objects.length = 0;
+    (record.objectUuids || []).forEach(id=>{
+        const object = uuidMap.get(id);
+        if(object && !objects.includes(object)) objects.push(object);
+    });
+    (record.links || []).forEach(link=>{
+        const owner = uuidMap.get(link.owner);
+        if(!owner) return;
+        if(link.camera){
+            const cam = uuidMap.get(link.camera);
+            if(cam && cam.isCamera) owner.userData.camera = cam;
+        }
+        if(link.light){
+            const light = uuidMap.get(link.light);
+            const target = link.target ? uuidMap.get(link.target) : null;
+            if(light && light.isLight){
+                owner.userData.light = light;
+                if(target){ owner.userData.lightTarget = target; light.target = target; }
+            }
+        }
+    });
+    objects.forEach(object=>{
+        if(object.userData && object.userData.type === "camera") sceneCameras.push(object);
+        if(object.userData && object.userData.type === "light") lights.push(object);
+        object.traverse(node=>{
+            if(node.userData && node.userData.camera && node.userData.camera.isCamera){
+                if(!sceneCameras.includes(object)) sceneCameras.push(object);
+            }
+        });
+    });
+    if(record.camera){
+        if(Array.isArray(record.camera.position)) camera.position.fromArray(record.camera.position);
+        if(Array.isArray(record.camera.quaternion)) camera.quaternion.fromArray(record.camera.quaternion);
+        if(Number.isFinite(record.camera.zoom)) camera.zoom = record.camera.zoom;
+        camera.updateProjectionMatrix();
+        if(Array.isArray(record.camera.target)) orbit.target.fromArray(record.camera.target);
+        orbit.update();
+    }
+    if(record.timeline){
+        startFrame = Number.isFinite(record.timeline.startFrame) ? record.timeline.startFrame : 0;
+        endFrame = Number.isFinite(record.timeline.endFrame) ? record.timeline.endFrame : 250;
+        currentFrame = Number.isFinite(record.timeline.currentFrame) ? record.timeline.currentFrame : startFrame;
+        fps = Number.isFinite(record.timeline.fps) ? record.timeline.fps : 24;
+        startInput.value = String(startFrame);
+        endInput.value = String(endFrame);
+        fpsInput.value = String(fps);
+        if(typeof buildTimeline === "function") buildTimeline();
+        setFrame(currentFrame);
+    }
+    if(record.sceneSettings){
+        restoreSceneSettings(record.sceneSettings);
+        await restoreProjectSkybox(record.sceneSettings.skyboxDataURL);
+    }else{
+        projectSkyboxDataURL = null;
+        scene.environment = null;
+        scene.background = new THREE.Color(Number.isFinite(record.background) ? record.background : 0x3a3a3a);
+    }
+    if(record.nodeSystem) restoreNodeSystem(record.nodeSystem, uuidMap);
+    restoreRigDrivers(record.rigDrivers || [], uuidMap);
+    if(typeof setViewportMode === "function") setViewportMode(viewportMode || record.sceneSettings?.viewportMode || "solid");
+    activeProjectId = record.id === AUTOSAVE_PROJECT_ID ? null : record.id;
+    activeProjectName = record.name || "Proyecto sin título";
+    if(typeof refreshOutliner === "function") refreshOutliner();
+    if(record.selectedId && uuidMap.has(record.selectedId)) select(uuidMap.get(record.selectedId));
+    else if(typeof updateTexturePanelVisibility === "function") updateTexturePanelVisibility(null);
+    scheduleProjectAutosave();
+}
+
+const projectManagerOverlay = document.getElementById("projectManagerOverlay");
+const projectManagerTitle = document.getElementById("projectManagerTitle");
+const projectSaveSection = document.getElementById("projectSaveSection");
+const projectOpenSection = document.getElementById("projectOpenSection");
+const projectNameInput = document.getElementById("projectNameInput");
+const savedProjectsList = document.getElementById("savedProjectsList");
+const projectManagerStatus = document.getElementById("projectManagerStatus");
+
+window.openProjectManager = async function(mode="open"){
+    // Cerrar la pantalla de bienvenida para que no quede por encima
+    // del gestor de proyectos.
+    const welcomeOverlay = document.getElementById("overlay2");
+    if(welcomeOverlay) welcomeOverlay.style.display = "none";
+
+    const projectMenu = document.getElementById("projectMenu");
+    if(projectMenu) projectMenu.style.display = "none";
+
+    projectManagerOverlay.style.display = "flex";
+    projectManagerStatus.textContent = "";
+    projectSaveSection.style.display = mode === "save" ? "block" : "none";
+    projectOpenSection.style.display = mode === "open" ? "block" : "none";
+    projectManagerTitle.textContent = mode === "save" ? "Guardar proyecto" : "Abrir proyecto";
+    projectNameInput.value = activeProjectName === "Proyecto sin título" ? "" : activeProjectName;
+    if(mode === "open") await updateProjectList();
+    else setTimeout(()=>projectNameInput.focus(),50);
+};
+
+
+/* =========================
+   TOASTER CUSTOM DIALOGS
+========================= */
+function toasterConfirm({
+    title = "Confirmar acción",
+    message = "¿Quieres continuar?",
+    confirmText = "Continuar",
+    cancelText = "Cancelar",
+    danger = false
+} = {}) {
+    return new Promise(resolve => {
+        let overlay = document.getElementById("toasterDialogOverlay");
+        if (!overlay) {
+            overlay = document.createElement("div");
+            overlay.id = "toasterDialogOverlay";
+            overlay.innerHTML = `
+                <div class="toasterDialog" role="dialog" aria-modal="true">
+                    <div class="toasterDialogIcon"><i class="fa-solid fa-cube"></i></div>
+                    <div class="toasterDialogTitle"></div>
+                    <div class="toasterDialogMessage"></div>
+                    <div class="toasterDialogActions">
+                        <button type="button" class="toasterDialogCancel"></button>
+                        <button type="button" class="toasterDialogAccept"></button>
+                    </div>
+                </div>`;
+            document.body.appendChild(overlay);
+        }
+
+        const titleEl = overlay.querySelector(".toasterDialogTitle");
+        const messageEl = overlay.querySelector(".toasterDialogMessage");
+        const cancel = overlay.querySelector(".toasterDialogCancel");
+        const accept = overlay.querySelector(".toasterDialogAccept");
+        titleEl.textContent = title;
+        messageEl.textContent = message;
+        cancel.textContent = cancelText;
+        accept.textContent = confirmText;
+        accept.classList.toggle("danger", danger);
+        overlay.style.display = "flex";
+
+        const finish = value => {
+            overlay.style.display = "none";
+            cancel.removeEventListener("click", onCancel);
+            accept.removeEventListener("click", onAccept);
+            overlay.removeEventListener("pointerdown", onBackdrop);
+            document.removeEventListener("keydown", onKey);
+            resolve(value);
+        };
+        const onCancel = () => finish(false);
+        const onAccept = () => finish(true);
+        const onBackdrop = event => {
+            if (event.target === overlay) finish(false);
+        };
+        const onKey = event => {
+            if (event.key === "Escape") finish(false);
+            if (event.key === "Enter") finish(true);
+        };
+
+        cancel.addEventListener("click", onCancel);
+        accept.addEventListener("click", onAccept);
+        overlay.addEventListener("pointerdown", onBackdrop);
+        document.addEventListener("keydown", onKey);
+        accept.focus();
+    });
+}
+
+(function installToasterDialogStyles(){
+    if(document.getElementById("toasterDialogStyles")) return;
+    const style = document.createElement("style");
+    style.id = "toasterDialogStyles";
+    style.textContent = `
+    #toasterDialogOverlay{
+        position:fixed; inset:0; z-index:2147483000;
+        display:none; align-items:center; justify-content:center;
+        padding:20px; box-sizing:border-box;
+        background:rgba(0,0,0,.72); backdrop-filter:blur(5px);
+    }
+    .toasterDialog{
+        width:min(340px,100%); box-sizing:border-box;
+        padding:22px; border-radius:16px;
+        color:#f4f4f4; text-align:center;
+        background:linear-gradient(160deg,#292929,#191919);
+        border:1px solid #454545;
+        box-shadow:0 22px 70px rgba(0,0,0,.65);
+        animation:toasterDialogIn .16s ease-out;
+        font-family:Arial,sans-serif;
+    }
+    @keyframes toasterDialogIn{
+        from{opacity:0;transform:translateY(8px) scale(.98)}
+        to{opacity:1;transform:translateY(0) scale(1)}
+    }
+    .toasterDialogIcon{
+        width:44px;height:44px;margin:0 auto 12px;
+        display:grid;place-items:center;border-radius:13px;
+        color:#ff9b45;background:rgba(255,145,55,.13);
+        font-size:19px;
+    }
+    .toasterDialogTitle{font-size:17px;font-weight:700;margin-bottom:9px}
+    .toasterDialogMessage{font-size:13px;line-height:1.55;color:#bcbcbc}
+    .toasterDialogActions{display:flex;gap:9px;margin-top:22px}
+    .toasterDialogActions button{
+        flex:1;min-height:40px;border-radius:9px;
+        border:1px solid #484848;background:#303030;color:#eee;
+        font-size:13px;font-weight:600;cursor:pointer;
+    }
+    .toasterDialogActions .toasterDialogAccept{
+        border-color:#e98236;background:#e98236;color:#171717;
+    }
+    .toasterDialogActions .toasterDialogAccept.danger{
+        border-color:#b94747;background:#b94747;color:white;
+    }
+    .toasterDialogActions button:active{transform:scale(.98)}
+    .node .nodeLabel{font-size:10px;color:#bdbdbd;margin:3px 0 5px}
+    .node .nodeValue{display:flex;justify-content:space-between;gap:5px;font-size:9px;color:#888;margin-top:3px}
+    .node .nodeValue b{color:#eee;font-weight:600}
+
+    `;
+    document.head.appendChild(style);
+})();
+
+async function updateProjectList(){
+    savedProjectsList.innerHTML = "";
+    try{
+        const projects = await listSavedProjects();
+        if(!projects.length){
+            savedProjectsList.innerHTML = '<div class="projectListEmpty">Todavía no tienes proyectos guardados.</div>';
+            return;
+        }
+        projects.forEach(project=>{
+            const row = document.createElement("div");
+            row.className = "projectSavedRow";
+            const info = document.createElement("div");
+            info.className = "projectSavedInfo";
+            const name = document.createElement("strong");
+            name.textContent = project.name || "Proyecto sin título";
+            const date = document.createElement("small");
+            date.textContent = new Date(project.updatedAt || Date.now()).toLocaleString();
+            info.append(name,date);
+            const actions = document.createElement("div");
+            actions.className = "projectSavedActions";
+            const openBtn = document.createElement("button");
+            openBtn.type = "button";
+            openBtn.textContent = "Abrir";
+            openBtn.addEventListener("click",async()=>{
+                try{
+                    const latest = await getProjectRecord(project.id);
+                    await loadProjectRecord(latest);
+                    projectManagerOverlay.style.display = "none";
+                    updateAutosaveLabel("Proyecto abierto · autoguardado activo");
+                }catch(error){
+                    projectManagerStatus.textContent = "No se pudo abrir: " + error.message;
+                }
+            });
+            const deleteBtn = document.createElement("button");
+            deleteBtn.type = "button";
+            deleteBtn.textContent = "Eliminar";
+            deleteBtn.className = "projectDeleteBtn";
+            deleteBtn.addEventListener("click",async()=>{
+                if(!await toasterConfirm({title:"Eliminar proyecto",message:"¿Seguro que quieres eliminar «"+(project.name || "sin nombre")+"»? Esta acción no se puede deshacer.",confirmText:"Eliminar",danger:true})) return;
+                const db = await openProjectDb();
+                await new Promise((resolve,reject)=>{
+                    const tx = db.transaction(PROJECT_STORE_NAME,"readwrite");
+                    tx.objectStore(PROJECT_STORE_NAME).delete(project.id);
+                    tx.oncomplete = resolve;
+                    tx.onerror = ()=>reject(tx.error);
+                });
+                await updateProjectList();
+            });
+            actions.append(openBtn,deleteBtn);
+            row.append(info,actions);
+            savedProjectsList.appendChild(row);
+        });
+    }catch(error){
+        savedProjectsList.innerHTML = '<div class="projectListEmpty">No se pudo cargar la lista de proyectos.</div>';
+        console.error(error);
+    }
+}
+
+async function closeProjectManager(){
+    projectManagerOverlay.style.display = "none";
+}
+document.getElementById("closeProjectManagerBtn").addEventListener("click",closeProjectManager);
+projectManagerOverlay.addEventListener("click",event=>{
+    if(event.target === projectManagerOverlay) closeProjectManager();
+});
+document.getElementById("saveNamedProjectBtn").addEventListener("click",async()=>{
+    try{
+        const saved = await saveNamedProject(projectNameInput.value);
+        projectManagerStatus.textContent = "Proyecto «"+saved.name+"» guardado correctamente.";
+        updateAutosaveLabel("Guardado · " + new Date().toLocaleTimeString());
+    }catch(error){
+        projectManagerStatus.textContent = error.message || "No se pudo guardar el proyecto.";
+    }
+});
+projectNameInput.addEventListener("keydown",event=>{
+    if(event.key === "Enter") document.getElementById("saveNamedProjectBtn").click();
+});
+
+// New Project starts clean, while the previous work remains in the named-project list.
+window.createNewProject = async function(){
+    const shouldContinue = await toasterConfirm({title:"Crear proyecto nuevo",message:"Se iniciará una escena vacía. Tu trabajo actual se conservará en el autoguardado y podrás recuperarlo más tarde.",confirmText:"Crear proyecto"});
+    if(!shouldContinue) return;
+    await performAutosave();
+    sessionStorage.setItem("toaster1d_skip_autorestore","1");
+    window.location.reload();
+};
+
+// Restore the last autosaved session after the app's initial default scene has loaded.
+window.addEventListener("load",async()=>{
+    const skipRestore = sessionStorage.getItem("toaster1d_skip_autorestore") === "1";
+    sessionStorage.removeItem("toaster1d_skip_autorestore");
+    if(skipRestore) return;
+    try{
+        const autosave = await getProjectRecord(AUTOSAVE_PROJECT_ID);
+        if(autosave && autosave.roots && autosave.roots.length){
+            await loadProjectRecord(autosave);
+            activeProjectId = null;
+            activeProjectName = autosave.name || "Proyecto recuperado";
+            updateAutosaveLabel("Sesión recuperada automáticamente");
+        }
+    }catch(error){
+        console.warn("No se pudo recuperar el autoguardado:",error);
+    }
+});
+
+// Periodic autosave plus quick saves after editor interactions.
+setInterval(()=>performAutosave(),10000);
+window.addEventListener("pointerup",scheduleProjectAutosave,true);
+window.addEventListener("change",scheduleProjectAutosave,true);
+window.addEventListener("input",scheduleProjectAutosave,true);
+window.addEventListener("pagehide",()=>{ performAutosave(); });
+document.addEventListener("visibilitychange",()=>{
+    if(document.visibilityState === "hidden") performAutosave();
+});
+transform.addEventListener("objectChange",scheduleProjectAutosave);
+
+
 animate();
 
 /* RESIZE */
