@@ -1770,6 +1770,54 @@ button {
 
     text-decoration:none;
 }
+
+
+/* VIDEO GALLERY + DOWNLOAD NOTICE */
+#videoGalleryOverlay,
+#downloadNoticeOverlay{
+    position:fixed; inset:0; display:none;
+    align-items:center; justify-content:center;
+    padding:16px; box-sizing:border-box;
+    background:rgba(0,0,0,.78); z-index:1000000;
+}
+.videoGalleryWindow,
+.downloadNoticeWindow{
+    width:min(520px, 100%); max-height:85vh; overflow:auto;
+    color:#fff; background:#242424; border:1px solid #484848;
+    border-radius:12px; box-shadow:0 12px 40px rgba(0,0,0,.55);
+    font-family:Arial,sans-serif;
+}
+.videoGalleryToolbar{
+    display:flex; gap:8px; align-items:center; justify-content:space-between;
+    padding:10px 12px; background:#363636; border-bottom:1px solid #4b4b4b;
+}
+.videoGalleryToolbar strong{font-size:15px;}
+.videoGalleryToolbar button,
+.galleryItem button,
+.downloadNoticeWindow button{
+    border:0; border-radius:7px; padding:9px 12px; color:#fff;
+    background:#4a4a4a; cursor:pointer;
+}
+#galleryVideoPreview{
+    display:none; width:calc(100% - 24px); max-height:34vh;
+    margin:12px; background:#000; border-radius:8px;
+}
+#videoGalleryList{padding:10px; display:flex; flex-direction:column; gap:8px;}
+.galleryItem{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:10px; border:1px solid #444; border-radius:8px; background:#2d2d2d;
+}
+.galleryItemInfo{min-width:0; flex:1;}
+.galleryItemInfo strong{display:block; overflow-wrap:anywhere; font-size:13px;}
+.galleryItemInfo small{display:block; color:#bbb; margin-top:4px; font-size:11px;}
+.galleryItemActions{display:flex; flex-wrap:wrap; gap:6px;}
+.galleryItemActions button{font-size:11px; padding:8px;}
+.galleryEmpty{padding:22px 10px; text-align:center; color:#bbb; font-size:13px;}
+.downloadNoticeWindow{width:min(340px,100%); padding:18px; box-sizing:border-box; text-align:center;}
+.downloadNoticeWindow p{font-size:14px; line-height:1.5; margin:4px 0 18px;}
+.downloadNoticeWindow button{min-width:90px; background:#4ea1ff; font-weight:600;}
+#openVideoGalleryBtn{margin:0 10px 10px; width:calc(100% - 20px); height:40px; border:1px solid #555; border-radius:6px; background:#353535; color:#fff; cursor:pointer;}
+
 #presetsOverlay{
 
     position:fixed;
@@ -4238,6 +4286,9 @@ scene.add(cube);
         <button id="renderVideoBtn" class="renderAction">
             Video
         </button>
+        <button id="openVideoGalleryBtn" type="button">
+            Galería de vídeos
+        </button>
 
     </div>
 
@@ -4300,6 +4351,27 @@ scene.add(cube);
     </div>
 
 </div>
+
+<!-- SAVED VIDEO GALLERY -->
+<div id="videoGalleryOverlay" role="dialog" aria-modal="true" aria-label="Galería de vídeos">
+    <div class="videoGalleryWindow">
+        <div class="videoGalleryToolbar">
+            <strong>Galería de vídeos</strong>
+            <button id="closeVideoGalleryBtn" type="button" aria-label="Cerrar">✕</button>
+        </div>
+        <video id="galleryVideoPreview" controls playsinline></video>
+        <div id="videoGalleryList"><div class="galleryEmpty">Cargando vídeos...</div></div>
+    </div>
+</div>
+
+<!-- DOWNLOAD NOTICE -->
+<div id="downloadNoticeOverlay" role="dialog" aria-modal="true" aria-labelledby="downloadNoticeText">
+    <div class="downloadNoticeWindow">
+        <p id="downloadNoticeText">descarga completa.si el archivo esta en formato pdf cambiar el nombre del archivo a .webm</p>
+        <button id="closeDownloadNoticeBtn" type="button">OK</button>
+    </div>
+</div>
+
     <div id="numericKeyboard">
 
     <div class="numRow">
@@ -11190,6 +11262,163 @@ renderOverlay.addEventListener("click", (e) => {
 });
 let renderVideoObjectUrl = null;
 
+// Persist generated WebM files in IndexedDB so the gallery survives app restarts.
+const VIDEO_GALLERY_DB = "Toaster1DVideoGallery";
+const VIDEO_GALLERY_STORE = "videos";
+let videoGalleryDbPromise = null;
+
+function openVideoGalleryDb() {
+    if (!window.indexedDB) return Promise.reject(new Error("IndexedDB no está disponible."));
+    if (!videoGalleryDbPromise) {
+        videoGalleryDbPromise = new Promise((resolve, reject) => {
+            const request = indexedDB.open(VIDEO_GALLERY_DB, 1);
+            request.onupgradeneeded = () => {
+                const db = request.result;
+                if (!db.objectStoreNames.contains(VIDEO_GALLERY_STORE)) {
+                    db.createObjectStore(VIDEO_GALLERY_STORE, { keyPath: "id" });
+                }
+            };
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error || new Error("No se pudo abrir la galería."));
+        });
+    }
+    return videoGalleryDbPromise;
+}
+
+async function saveVideoToGallery(blob) {
+    const db = await openVideoGalleryDb();
+    const id = (window.crypto && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : "video-" + Date.now() + "-" + Math.floor(Math.random() * 1000000);
+    const item = {
+        id,
+        name: "Toaster1D_animation_" + new Date().toISOString().replace(/[:.]/g, "-") + ".webm",
+        createdAt: Date.now(),
+        blob: new Blob([blob], { type: "video/webm" })
+    };
+    await new Promise((resolve, reject) => {
+        const tx = db.transaction(VIDEO_GALLERY_STORE, "readwrite");
+        tx.objectStore(VIDEO_GALLERY_STORE).put(item);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error || new Error("No se pudo guardar el vídeo."));
+        tx.onabort = () => reject(tx.error || new Error("Se canceló el guardado del vídeo."));
+    });
+    return item;
+}
+
+async function getVideosFromGallery() {
+    const db = await openVideoGalleryDb();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(VIDEO_GALLERY_STORE, "readonly");
+        const request = tx.objectStore(VIDEO_GALLERY_STORE).getAll();
+        request.onsuccess = () => resolve((request.result || []).sort((a, b) => b.createdAt - a.createdAt));
+        request.onerror = () => reject(request.error || new Error("No se pudieron leer los vídeos."));
+    });
+}
+
+function showDownloadNotice() {
+    document.getElementById("downloadNoticeOverlay").style.display = "flex";
+}
+
+function closeDownloadNotice() {
+    document.getElementById("downloadNoticeOverlay").style.display = "none";
+}
+
+document.getElementById("closeDownloadNoticeBtn").addEventListener("click", closeDownloadNotice);
+document.getElementById("downloadNoticeOverlay").addEventListener("click", event => {
+    if (event.target.id === "downloadNoticeOverlay") closeDownloadNotice();
+});
+
+// The browser/Appilix handles the actual download; this displays the requested notice.
+downloadRenderBtn.addEventListener("click", () => {
+    window.setTimeout(showDownloadNotice, 250);
+});
+
+const videoGalleryOverlay = document.getElementById("videoGalleryOverlay");
+const videoGalleryList = document.getElementById("videoGalleryList");
+const galleryVideoPreview = document.getElementById("galleryVideoPreview");
+let galleryPreviewObjectUrl = null;
+
+async function refreshVideoGallery() {
+    videoGalleryList.innerHTML = "";
+    try {
+        const videos = await getVideosFromGallery();
+        if (!videos.length) {
+            videoGalleryList.innerHTML = '<div class="galleryEmpty">Todavía no hay vídeos guardados. Genera un vídeo para verlo aquí.</div>';
+            return;
+        }
+        videos.forEach(item => {
+            const row = document.createElement("div");
+            row.className = "galleryItem";
+            const info = document.createElement("div");
+            info.className = "galleryItemInfo";
+            const name = document.createElement("strong");
+            name.textContent = item.name || "Vídeo Toaster 1D.webm";
+            const date = document.createElement("small");
+            date.textContent = new Date(item.createdAt).toLocaleString();
+            info.append(name, date);
+
+            const actions = document.createElement("div");
+            actions.className = "galleryItemActions";
+            const viewBtn = document.createElement("button");
+            viewBtn.type = "button";
+            viewBtn.textContent = "Ver";
+            viewBtn.addEventListener("click", () => {
+                if (galleryPreviewObjectUrl) URL.revokeObjectURL(galleryPreviewObjectUrl);
+                galleryPreviewObjectUrl = URL.createObjectURL(item.blob);
+                galleryVideoPreview.src = galleryPreviewObjectUrl;
+                galleryVideoPreview.style.display = "block";
+                galleryVideoPreview.load();
+                galleryVideoPreview.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            });
+            const downloadBtn = document.createElement("button");
+            downloadBtn.type = "button";
+            downloadBtn.textContent = "Descargar";
+            downloadBtn.addEventListener("click", () => {
+                const url = URL.createObjectURL(item.blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = (item.name || "Toaster1D_animation.webm").replace(/\.pdf$/i, ".webm");
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+                showDownloadNotice();
+            });
+            actions.append(viewBtn, downloadBtn);
+            row.append(info, actions);
+            videoGalleryList.appendChild(row);
+        });
+    } catch (error) {
+        console.error("No se pudo cargar la galería:", error);
+        videoGalleryList.innerHTML = '<div class="galleryEmpty">No se pudo abrir la galería en este navegador.</div>';
+    }
+}
+
+async function openVideoGallery() {
+    videoGalleryOverlay.style.display = "flex";
+    await refreshVideoGallery();
+}
+
+function closeVideoGallery() {
+    videoGalleryOverlay.style.display = "none";
+    galleryVideoPreview.pause();
+    galleryVideoPreview.removeAttribute("src");
+    galleryVideoPreview.load();
+    galleryVideoPreview.style.display = "none";
+    if (galleryPreviewObjectUrl) {
+        URL.revokeObjectURL(galleryPreviewObjectUrl);
+        galleryPreviewObjectUrl = null;
+    }
+}
+
+document.getElementById("openVideoGalleryBtn").addEventListener("click", openVideoGallery);
+document.getElementById("closeVideoGalleryBtn").addEventListener("click", closeVideoGallery);
+videoGalleryOverlay.addEventListener("click", event => {
+    if (event.target === videoGalleryOverlay) closeVideoGallery();
+});
+
+
 document.getElementById("renderVideoBtn").onclick = async () => {
     renderMenu.style.display = "none";
 
@@ -11290,6 +11519,13 @@ document.getElementById("renderVideoBtn").onclick = async () => {
         downloadRenderBtn.download = "Toaster1D_animation.webm";
         downloadRenderBtn.textContent = "Descargar vídeo";
         downloadRenderBtn.setAttribute("type", "video/webm");
+
+        // Save a persistent copy for the in-app video gallery.
+        try {
+            await saveVideoToGallery(videoBlob);
+        } catch (galleryError) {
+            console.warn("El vídeo se generó, pero no se pudo guardar en la galería:", galleryError);
+        }
 
         renderResult.style.display = "flex";
     } catch (error) {
