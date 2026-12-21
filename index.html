@@ -16457,24 +16457,37 @@ function cleanProjectUserData(value,seen=new WeakSet()){
 
 function serializeProjectRoot(root){
     const originals = [];
+    const removedRigVisuals = [];
     root.traverse(node=>{
         originals.push([node,node.userData]);
         node.userData = cleanProjectUserData(node.userData || {});
     });
-    // GLTFLoader puede crear subclases de BufferGeometry (o geometrías
-    // personalizadas). ObjectLoader no conoce todos esos tipos al restaurar.
-    // Serializamos una copia estándar de BufferGeometry, conservando atributos,
-    // índices, grupos, morph targets y atributos de skinning.
+
+    // Los dibujos de los controladores son UI regenerable, no forman parte
+    // del modelo. Se excluyen SIEMPRE del JSON: en versiones anteriores algunos
+    // se guardaron como EdgesGeometry/WireframeGeometry y ObjectLoader falla
+    // antes de que podamos reconstruirlos. Detectamos tanto el marcador nuevo
+    // como el nombre usado por versiones anteriores.
+    root.traverse(parent=>{
+        if(!parent.userData?.isBoneHelper) return;
+        for(const child of [...parent.children]){
+            if(child.userData?.isRigControllerVisual || child.name === "__customRigShape"){
+                const index = parent.children.indexOf(child);
+                removedRigVisuals.push({parent,child,index});
+                parent.remove(child);
+            }
+        }
+    });
+
+    // Normalizar subclases BufferGeometry que sí pertenecen al modelo.
     const geometryOriginals = [];
     root.traverse(node=>{
-        // IMPORTANTE: los controladores personalizados pueden ser THREE.Line,
-        // THREE.LineSegments o Points (por ejemplo EdgesGeometry), no solo Mesh.
-        // ObjectLoader no siempre registra sus subclases de BufferGeometry.
         if(!node.geometry || !node.geometry.isBufferGeometry) return;
         const geometry = node.geometry;
         if(geometry.type !== "BufferGeometry"){
             geometryOriginals.push([node, geometry]);
             const standard = new THREE.BufferGeometry().copy(geometry);
+            standard.type = "BufferGeometry";
             standard.name = geometry.name || "";
             standard.userData = {...(geometry.userData || {})};
             node.geometry = standard;
@@ -16484,6 +16497,16 @@ function serializeProjectRoot(root){
         return root.toJSON();
     }finally{
         geometryOriginals.forEach(([node,geometry])=>{ node.geometry = geometry; });
+        // Restaurar los visuales en su posición original para que la escena
+        // actual no cambie al guardar.
+        removedRigVisuals.sort((a,b)=>a.index-b.index).forEach(({parent,child,index})=>{
+            parent.add(child);
+            const current = parent.children.indexOf(child);
+            if(current !== index){
+                parent.children.splice(current,1);
+                parent.children.splice(Math.min(index,parent.children.length),0,child);
+            }
+        });
         originals.forEach(([node,data])=>{ node.userData = data; });
     }
 }
@@ -17004,15 +17027,18 @@ function normalizeSerializedBufferGeometries(rootJson){
     // puede reconstruir. Quitamos esos visuales del JSON y los regeneramos
     // después desde bone.userData.rigController en restoreLoadedBoneHelpers().
     const removedGeometryIds = new Set();
-    const cleanSerializedObject = object => {
+    const cleanSerializedObject = (object, insideBoneHelper=false) => {
         if(!object || typeof object !== "object") return null;
-        if(object.userData?.isRigControllerVisual){
+        const isBoneHelper = !!object.userData?.isBoneHelper;
+        const isRigVisual = !!object.userData?.isRigControllerVisual ||
+            (insideBoneHelper && object.name === "__customRigShape");
+        if(isRigVisual){
             if(typeof object.geometry === "string") removedGeometryIds.add(object.geometry);
             return null;
         }
         if(Array.isArray(object.children)){
             object.children = object.children
-                .map(cleanSerializedObject)
+                .map(child => cleanSerializedObject(child, insideBoneHelper || isBoneHelper))
                 .filter(Boolean);
         }
         return object;
