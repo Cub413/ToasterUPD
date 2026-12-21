@@ -5699,55 +5699,60 @@ scene.add(transform);
 /* AUTOKEY */
 /* ========================= */
 
-transform.addEventListener(
-    "dragging-changed",
-    (e) => {
-
-        /* terminó mover */
-
-        if(e.value === false){
-
-            if(!autoKey)
-            return;
-
-            const object =
-                getSelectedObject();
-
-            if(!object)
-            return;
-
-            saveKeyframe();
-        }
+// AutoKey se actualiza al detectar el primer cambio real del transform,
+// sin esperar a que el usuario suelte el gizmo.
+let autoKeyLastTransform = null;
+function autoKeyTransformChanged(){
+    if(!autoKey) return;
+    const object = getSelectedObject();
+    if(!object || object === camera || object.userData?.isEditorCamera) return;
+    const current = {
+        position: object.position.toArray(),
+        rotation: [object.rotation.x, object.rotation.y, object.rotation.z],
+        scale: object.scale.toArray()
+    };
+    const previous = autoKeyLastTransform;
+    const epsilon = 1e-5;
+    const changed = !previous ||
+        current.position.some((v,i)=>Math.abs(v-previous.position[i]) > epsilon) ||
+        current.rotation.some((v,i)=>Math.abs(v-previous.rotation[i]) > epsilon) ||
+        current.scale.some((v,i)=>Math.abs(v-previous.scale[i]) > epsilon);
+    if(changed){
+        autoKeyLastTransform = current;
+        saveKeyframe();
     }
-);
+}
 transform.addEventListener("objectChange", () => {
-
     if (
-        !selectionGroup ||
-        selectedObjects.length <= 1
-    ) return;
-
-    const delta = new THREE.Vector3();
-
-    delta.subVectors(
-        selectionGroup.position,
-        selectionGroup.userData.lastPos ||
-        selectionGroup.position.clone()
-    );
-
-    selectedObjects.forEach(obj => {
-
-        obj.position.add(delta);
-    });
-
-    selectionGroup.userData.lastPos =
-        selectionGroup.position.clone();
+        selectionGroup &&
+        selectedObjects.length > 1
+    ) {
+        const delta = new THREE.Vector3();
+        delta.subVectors(
+            selectionGroup.position,
+            selectionGroup.userData.lastPos || selectionGroup.position.clone()
+        );
+        selectedObjects.forEach(obj => obj.position.add(delta));
+        selectionGroup.userData.lastPos = selectionGroup.position.clone();
+    }
+    // Guardar después de aplicar el movimiento también a selecciones múltiples.
+    autoKeyTransformChanged();
 });
 markEditorUI(transform);
 transform.userData.editorUI = true;
 transform.setMode("translate");
 transform.addEventListener("dragging-changed",(e)=>{
     orbit.enabled = !e.value;
+    if(e.value){
+        const object = getSelectedObject();
+        autoKeyLastTransform = object ? {
+            position: object.position.toArray(),
+            rotation: [object.rotation.x, object.rotation.y, object.rotation.z],
+            scale: object.scale.toArray()
+        } : null;
+    } else {
+        autoKeyLastTransform = null;
+    }
 });
 const gltfLoader = new GLTFLoader();
 /* LIGHTS */
@@ -16438,9 +16443,26 @@ function serializeProjectRoot(root){
         originals.push([node,node.userData]);
         node.userData = cleanProjectUserData(node.userData || {});
     });
+    // GLTFLoader puede crear subclases de BufferGeometry (o geometrías
+    // personalizadas). ObjectLoader no conoce todos esos tipos al restaurar.
+    // Serializamos una copia estándar de BufferGeometry, conservando atributos,
+    // índices, grupos, morph targets y atributos de skinning.
+    const geometryOriginals = [];
+    root.traverse(node=>{
+        if(!node.isMesh || !node.geometry || !node.geometry.isBufferGeometry) return;
+        const geometry = node.geometry;
+        if(geometry.type !== "BufferGeometry"){
+            geometryOriginals.push([node, geometry]);
+            const standard = new THREE.BufferGeometry().copy(geometry);
+            standard.name = geometry.name || "";
+            standard.userData = {...(geometry.userData || {})};
+            node.geometry = standard;
+        }
+    });
     try{
         return root.toJSON();
     }finally{
+        geometryOriginals.forEach(([node,geometry])=>{ node.geometry = geometry; });
         originals.forEach(([node,data])=>{ node.userData = data; });
     }
 }
@@ -16956,7 +16978,14 @@ async function loadModelFromLibrary(id){
     const records=await getModelLibraryRecords();
     const record=records.find(item=>item.id===id);
     if(!record) throw new Error("No se encontró el modelo.");
-    const root=new THREE.ObjectLoader().parse(record.root);
+    const safeRootData = JSON.parse(JSON.stringify(record.root));
+    (safeRootData.geometries || []).forEach(geometry=>{
+        if(geometry?.type && geometry.type !== "BufferGeometry" && geometry.data?.attributes){
+            geometry.type = "BufferGeometry";
+            delete geometry.parameters;
+        }
+    });
+    const root=new THREE.ObjectLoader().parse(safeRootData);
     // UUID nuevos por instancia: permite añadir varias copias sin mezclar vínculos.
     const uuidMap=new Map();
     root.traverse(node=>{const oldUuid=node.uuid;const newUuid=THREE.MathUtils.generateUUID();uuidMap.set(oldUuid,newUuid);node.uuid=newUuid;});
@@ -17014,13 +17043,25 @@ async function importModelLibraryFile(file){
     const record=data?.format==="ToasterModel"?data.model:data?.model||data;
     if(!record || !record.root || typeof record.root!=="object")
         throw new Error("El archivo no es un modelo válido de Toaster.");
-    // Verificar que Three.js pueda interpretar la escena antes de guardarla.
-    try{new THREE.ObjectLoader().parse(record.root);}
-    catch(_){throw new Error("No se pudo leer la escena del modelo. El archivo puede estar dañado o ser incompatible.");}
+    // Normalizar tipos de geometría exportados por GLTF u otras extensiones.
+    // Las geometrías BufferGeometry son portables entre ObjectLoader/GLTFLoader.
+    const normalizedRoot = JSON.parse(JSON.stringify(record.root));
+    const geometryRecords = normalizedRoot.geometries || [];
+    geometryRecords.forEach(geometry=>{
+        if(geometry?.type && geometry.type !== "BufferGeometry" && geometry.data?.attributes){
+            geometry.type = "BufferGeometry";
+            delete geometry.parameters;
+        }
+    });
+    try{new THREE.ObjectLoader().parse(normalizedRoot);}
+    catch(error){
+        console.warn("Modelo incompatible con ObjectLoader:",error);
+        throw new Error("No se pudo leer la escena del modelo. Vuelve a importar el GLTF original y guárdalo nuevamente.");
+    }
     const imported={
         id:(crypto.randomUUID?crypto.randomUUID():"model-"+Date.now()+"-"+Math.random().toString(16).slice(2)),
         name:String(record.name||file.name.replace(/\.(toastermodel\.)?json$/i,"")||"Modelo importado").slice(0,60),
-        updatedAt:Date.now(),root:record.root,rootUuid:record.rootUuid||null,
+        updatedAt:Date.now(),root:normalizedRoot,rootUuid:record.rootUuid||null,
         targetUuid:record.targetUuid||record.rootUuid||null,
         nodeSystem:record.nodeSystem||null,
         rigDrivers:Array.isArray(record.rigDrivers)?record.rigDrivers:[]
