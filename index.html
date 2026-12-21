@@ -16997,15 +16997,48 @@ async function saveSelectedModelToLibrary(nameOverride=null){
 }
 function normalizeSerializedBufferGeometries(rootJson){
     if(!rootJson || typeof rootJson !== "object") return rootJson;
-    const geometries = rootJson.geometries || [];
-    for(const geometry of geometries){
-        if(!geometry || geometry.type === "BufferGeometry") continue;
-        // Custom geometry JSON (EdgesGeometry, WireframeGeometry, etc.) may
-        // carry the actual vertex data under data.attributes. Re-label it as
-        // standard BufferGeometry so ObjectLoader uses BufferGeometryLoader.
-        if(geometry.data && (geometry.data.attributes || geometry.data.index || geometry.data.morphAttributes)){
-            geometry.type = "BufferGeometry";
-            delete geometry.parameters;
+
+    // Los visuales de los controladores de huesos son elementos de la interfaz,
+    // no geometría propia del modelo. Algunas versiones de Three.js serializan
+    // sus geometrías (EdgesGeometry y similares) con tipos que ObjectLoader no
+    // puede reconstruir. Quitamos esos visuales del JSON y los regeneramos
+    // después desde bone.userData.rigController en restoreLoadedBoneHelpers().
+    const removedGeometryIds = new Set();
+    const cleanSerializedObject = object => {
+        if(!object || typeof object !== "object") return null;
+        if(object.userData?.isRigControllerVisual){
+            if(typeof object.geometry === "string") removedGeometryIds.add(object.geometry);
+            return null;
+        }
+        if(Array.isArray(object.children)){
+            object.children = object.children
+                .map(cleanSerializedObject)
+                .filter(Boolean);
+        }
+        return object;
+    };
+    if(rootJson.object) rootJson.object = cleanSerializedObject(rootJson.object);
+
+    // No eliminar una geometría si también la utiliza un objeto real del modelo.
+    const usedGeometryIds = new Set();
+    const collectUsedGeometryIds = object => {
+        if(!object || typeof object !== "object") return;
+        if(typeof object.geometry === "string") usedGeometryIds.add(object.geometry);
+        (object.children || []).forEach(collectUsedGeometryIds);
+    };
+    collectUsedGeometryIds(rootJson.object);
+
+    if(Array.isArray(rootJson.geometries)){
+        rootJson.geometries = rootJson.geometries.filter(
+            geometry => !removedGeometryIds.has(geometry?.uuid) || usedGeometryIds.has(geometry.uuid)
+        );
+        for(const geometry of rootJson.geometries){
+            if(!geometry || geometry.type === "BufferGeometry") continue;
+            // Compatibilidad con geometrías BufferGeometry antiguas o personalizadas.
+            if(geometry.data && (geometry.data.attributes || geometry.data.index || geometry.data.morphAttributes)){
+                geometry.type = "BufferGeometry";
+                delete geometry.parameters;
+            }
         }
     }
     return rootJson;
