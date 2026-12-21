@@ -13928,6 +13928,16 @@ const rigMaterialCache = new Map();
 function makeRigControllerGeometry(shape) {
     if (rigGeometryCache.has(shape)) return rigGeometryCache.get(shape);
     let geometry;
+    // EdgesGeometry es un BufferGeometry en tiempo de ejecución, pero Three.js
+    // lo serializa con type="EdgesGeometry". ObjectLoader no registra ese tipo
+    // en Geometries y falla al volver a cargar modelos guardados.
+    // Copiar sus atributos a un BufferGeometry estándar evita ese problema.
+    const serializableEdges = source => {
+        const result = new THREE.BufferGeometry().copy(source);
+        result.type = "BufferGeometry";
+        source.dispose();
+        return result;
+    };
     const lineShape = (points, closed=false) => {
         const pts = points.map(p => new THREE.Vector3(p[0], p[1], p[2] || 0));
         if (closed && pts.length) pts.push(pts[0].clone());
@@ -13940,13 +13950,13 @@ function makeRigControllerGeometry(shape) {
         case "arrow": geometry = lineShape([[0,1,0],[.38,.25,0],[.14,.25,0],[.14,-.8,0],[-.14,-.8,0],[-.14,.25,0],[-.38,.25,0]], true); break;
         case "sphere": geometry = new THREE.SphereGeometry(.55, 12, 8); break;
         case "cross": geometry = lineShape([[-.8,0,0],[.8,0,0],[0,-.8,0],[0,.8,0]]); break;
-        case "cube": geometry = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.2,1.2,1.2)); break;
+        case "cube": geometry = serializableEdges(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.2,1.2,1.2))); break;
         case "cubeSolid": geometry = new THREE.BoxGeometry(1.05,1.05,1.05); break;
         case "pyramid": {
             const s = new THREE.ConeGeometry(.8,1.25,4,1);
-            s.rotateY(Math.PI/4); geometry = new THREE.EdgesGeometry(s); s.dispose(); break;
+            s.rotateY(Math.PI/4); geometry = serializableEdges(new THREE.EdgesGeometry(s)); s.dispose(); break;
         }
-        case "cone": geometry = new THREE.EdgesGeometry(new THREE.ConeGeometry(.65,1.2,12,1)); break;
+        case "cone": geometry = serializableEdges(new THREE.EdgesGeometry(new THREE.ConeGeometry(.65,1.2,12,1))); break;
         case "axis": geometry = lineShape([
             [0,0,0],[.9,0,0],[.68,.13,0],[.9,0,0],[.68,-.13,0],
             [0,0,0],[0,.9,0],[.13,.68,0],[0,.9,0],[-.13,.68,0],
@@ -13957,7 +13967,7 @@ function makeRigControllerGeometry(shape) {
             for(let i=0;i<=28;i++){ const a=(-Math.PI*.8)+(Math.PI*1.6*i/28); pts.push([Math.cos(a)*.75,Math.sin(a)*.75,0]); }
             geometry = lineShape(pts); break;
         }
-        case "octa": geometry = new THREE.EdgesGeometry(new THREE.OctahedronGeometry(.72,0)); break;
+        case "octa": geometry = serializableEdges(new THREE.EdgesGeometry(new THREE.OctahedronGeometry(.72,0))); break;
         // Face rig control silhouettes: lightweight line geometry, no IK or deformation solver.
         case "faceEye": geometry = lineShape([[-.75,0,0],[-.45,.28,0],[0,.38,0],[.45,.28,0],[.75,0,0],[.45,-.28,0],[0,-.38,0],[-.45,-.28,0]],true); break;
         case "faceBrow": geometry = lineShape([[-.8,-.08,0],[-.45,.12,0],[0,.2,0],[.45,.12,0],[.8,-.08,0]]); break;
@@ -13965,7 +13975,7 @@ function makeRigControllerGeometry(shape) {
         case "facePupil": geometry = new THREE.CircleGeometry(.28,16); break;
         case "faceMouth": geometry = lineShape([[-.8,.12,0],[-.4,-.08,0],[0,-.15,0],[.4,-.08,0],[.8,.12,0]]); break;
         case "faceJaw": geometry = lineShape([[-.75,.45,0],[-.65,-.15,0],[-.35,-.55,0],[0,-.68,0],[.35,-.55,0],[.65,-.15,0],[.75,.45,0]]); break;
-        case "faceCheek": geometry = new THREE.EdgesGeometry(new THREE.SphereGeometry(.38,10,7)); break;
+        case "faceCheek": geometry = serializableEdges(new THREE.EdgesGeometry(new THREE.SphereGeometry(.38,10,7))); break;
         case "faceNose": geometry = lineShape([[0,.55,0],[-.25,-.2,0],[0,-.38,0],[.25,-.2,0]]); break;
         default: geometry = new THREE.TorusGeometry(.72,.09,6,28);
     }
