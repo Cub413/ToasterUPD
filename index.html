@@ -3661,7 +3661,7 @@ input, textarea, button, select{
         <img src="archivos/toastertext.png">
       </div>
 
-<div class="version2" id="appVersion">v 1.01.05</div>
+<div class="version2" id="appVersion">v 1.02.00</div>
 
 <div id="updateModal" class="updateModal hidden">
     <div class="updateBox">
@@ -3760,6 +3760,30 @@ input, textarea, button, select{
 </div>
 
         <!-- aquí añadirás cosas -->
+
+
+<div style="margin-top:8px;padding:10px;background:#1b1b1b;border:1px solid #333;border-radius:8px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <span style="font-size:12px;color:#eee;">Guardado automático</span>
+        <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:#bbb;">
+            <input id="autosaveEnabledInput" type="checkbox" checked style="accent-color:#4ea1ff;">
+            Activado
+        </label>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;">
+        <label for="autosaveIntervalInput" style="font-size:11px;color:#bbb;">Guardar cada</label>
+        <select id="autosaveIntervalInput" style="background:#303030;color:white;border:1px solid #484848;border-radius:6px;padding:6px;font-size:11px;">
+            <option value="15">15 segundos</option>
+            <option value="30">30 segundos</option>
+            <option value="60" selected>1 minuto</option>
+            <option value="120">2 minutos</option>
+            <option value="180">3 minutos</option>
+            <option value="300">5 minutos</option>
+            <option value="600">10 minutos</option>
+        </select>
+    </div>
+    <div id="autosaveSettingsStatus" style="font-size:10px;color:#888;margin-top:8px;">Se guarda en este dispositivo.</div>
+</div>
 
     </div>
 
@@ -7472,7 +7496,7 @@ if(
             true;
 helper.userData.model =
     model;
-    buildBoneLines(gltf.scene);
+    
     markEditorUI(helper);
         helper.userData.targetBone =
             bone;
@@ -11104,11 +11128,18 @@ function renderObjectKeyframes(){
         key.dataset.frame =
             kf.frame;
 
-        key.style.left =
-            (
-                (kf.frame - startFrame)
-                * frameWidth
-            ) - 5 + "px";
+        const frameCell = frameContainer.querySelector(
+    `.frame[data-frame="${kf.frame}"]`
+);
+
+if (frameCell) {
+    const frameX =
+        frameCell.getBoundingClientRect().left -
+        content.getBoundingClientRect().left +
+        frameCell.getBoundingClientRect().width / 2;
+    
+    key.style.left = (frameX - 5) + "px";
+}
 
         key.onclick = () => {
 
@@ -11706,18 +11737,20 @@ document.getElementById("renderVideoBtn").onclick = async () => {
     }
 
     if (!renderer || !renderer.domElement || typeof renderer.domElement.captureStream !== "function") {
-        alert("Este navegador no permite capturar el render. Prueba con una versión actualizada de Chrome o Appilix.");
+        alert("Este navegador no permite exportar vídeo desde el canvas. Prueba con una versión actualizada de Chrome o Appilix.");
         return;
     }
 
     if (typeof MediaRecorder === "undefined") {
-        alert("La grabación de vídeo no está disponible en este navegador.");
+        alert("La exportación de vídeo no está disponible en este navegador.");
         return;
     }
 
     const previousFrame = currentFrame;
+    const previousViewportMode = viewportMode;
     let stream = null;
     let recorder = null;
+    let frameTrack = null;
     const chunks = [];
 
     renderPercent.textContent = "0%";
@@ -11725,9 +11758,17 @@ document.getElementById("renderVideoBtn").onclick = async () => {
     renderOverlay.style.display = "flex";
 
     try {
+        // Preparar la escena una sola vez. Cada imagen se captura manualmente
+        // después de aplicar su frame, sin depender del ritmo del preview.
         setViewportMode("render");
 
-        stream = renderer.domElement.captureStream(renderFps);
+        // 0 = captura manual. No se graba continuamente el canvas.
+        stream = renderer.domElement.captureStream(0);
+        frameTrack = stream.getVideoTracks()[0];
+
+        if (!frameTrack || typeof frameTrack.requestFrame !== "function") {
+            throw new Error("Este navegador no admite captura manual fotograma por fotograma.");
+        }
 
         const mimeCandidates = [
             "video/webm;codecs=vp9",
@@ -11738,44 +11779,61 @@ document.getElementById("renderVideoBtn").onclick = async () => {
             typeof MediaRecorder.isTypeSupported !== "function" || MediaRecorder.isTypeSupported(type)
         );
 
-        try {
-            recorder = supportedMime
-                ? new MediaRecorder(stream, { mimeType: supportedMime })
-                : new MediaRecorder(stream);
-        } catch (mediaRecorderError) {
-            recorder = new MediaRecorder(stream);
-        }
+        recorder = supportedMime
+            ? new MediaRecorder(stream, { mimeType: supportedMime })
+            : new MediaRecorder(stream);
 
         const recordingFinished = new Promise((resolve, reject) => {
             recorder.ondataavailable = event => {
                 if (event.data && event.data.size > 0) chunks.push(event.data);
             };
             recorder.onstop = resolve;
-            recorder.onerror = event => reject(event.error || new Error("Falló la grabación del vídeo."));
+            recorder.onerror = event => reject(event.error || new Error("Falló la codificación del vídeo."));
         });
 
         recorder.start();
 
         const totalFrames = end - start + 1;
+        const frameDuration = 1000 / renderFps;
+        let nextFrameTime = performance.now();
+
         for (let frame = start; frame <= end; frame++) {
+            // Evaluar la animación directamente en el número de frame.
+            // El tiempo que tarde el dispositivo en dibujar no cambia la pose.
             currentFrame = frame;
             updateTimelineFrame();
 
-            // Espera a que el navegador pinte el frame antes de continuar.
-            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-            await new Promise(resolve => setTimeout(resolve, Math.max(0, Math.round(1000 / renderFps) - 8)));
+            // Dar al navegador la oportunidad de terminar el dibujo y después
+            // solicitar exactamente una captura del canvas ya renderizado.
+            await new Promise(resolve =>
+                requestAnimationFrame(() => requestAnimationFrame(resolve))
+            );
+            frameTrack.requestFrame();
 
-            const percent = Math.floor(((frame - start + 1) / totalFrames) * 100);
+            const completed = frame - start + 1;
+            const percent = Math.floor((completed / totalFrames) * 100);
             renderPercent.textContent = percent + "%";
             renderBarFill.style.width = percent + "%";
+
+            // Mantener el ritmo de salida cuando el render termina a tiempo.
+            // Si un frame tarda más, se continúa sin saltarlo ni duplicarlo.
+            nextFrameTime += frameDuration;
+            const wait = nextFrameTime - performance.now();
+            if (wait > 0 && frame < end) {
+                await new Promise(resolve => setTimeout(resolve, wait));
+            }
         }
 
+        // Permitir que MediaRecorder reciba la última captura antes de cerrar.
+        await new Promise(resolve => setTimeout(resolve, Math.max(50, frameDuration)));
         recorder.stop();
         await recordingFinished;
 
         const videoType = recorder.mimeType || "video/webm";
         const videoBlob = new Blob(chunks, { type: videoType });
-        if (!videoBlob.size) throw new Error("El vídeo se generó vacío. Intenta renderizar menos frames.");
+        if (!videoBlob.size) {
+            throw new Error("El vídeo se generó vacío. Intenta renderizar menos frames.");
+        }
 
         if (renderVideoObjectUrl) URL.revokeObjectURL(renderVideoObjectUrl);
         renderVideoObjectUrl = URL.createObjectURL(videoBlob);
@@ -11784,13 +11842,11 @@ document.getElementById("renderVideoBtn").onclick = async () => {
         renderVideoPreview.src = renderVideoObjectUrl;
         renderVideoPreview.load();
 
-        // Appilix File Downloader can intercept this Blob URL when its module is enabled.
         downloadRenderBtn.href = renderVideoObjectUrl;
         downloadRenderBtn.download = "Toaster1D_animation.webm";
         downloadRenderBtn.textContent = "Descargar vídeo";
         downloadRenderBtn.setAttribute("type", "video/webm");
 
-        // Save a persistent copy for the in-app video gallery.
         try {
             await saveVideoToGallery(videoBlob);
         } catch (galleryError) {
@@ -11806,7 +11862,11 @@ document.getElementById("renderVideoBtn").onclick = async () => {
             try { recorder.stop(); } catch (_) {}
         }
         if (stream) stream.getTracks().forEach(track => track.stop());
+
         currentFrame = previousFrame;
+        if (typeof setViewportMode === "function" && previousViewportMode) {
+            setViewportMode(previousViewportMode);
+        }
         if (typeof updateTimelineFrame === "function") updateTimelineFrame();
         renderOverlay.style.display = "none";
     }
@@ -16080,7 +16140,7 @@ function animate(){
 // One helper synchronization pass per frame. Avoid repeated world-matrix
 // updates and per-frame Quaternion allocations, which caused viewport stutter.
 updateBoneHelpers();
-updateBoneLines();
+
 updateWater();
 updateFireParticles();
 boneHelpers.forEach(helper => {
@@ -16312,8 +16372,76 @@ let projectDbPromise = null;
 let activeProjectId = null;
 let activeProjectName = "Proyecto sin título";
 let autosaveTimer = null;
+let autosaveDebounceTimer = null;
 let autosaveBusy = false;
 let lastProjectSaveAt = 0;
+
+const AUTOSAVE_SETTINGS_KEY = "toaster1d_autosave_settings_v1";
+let autosaveEnabled = true;
+let autosaveIntervalMs = 60000;
+
+function readAutosaveSettings(){
+    try{
+        const saved = JSON.parse(localStorage.getItem(AUTOSAVE_SETTINGS_KEY) || "null");
+        if(saved && typeof saved === "object"){
+            autosaveEnabled = saved.enabled !== false;
+            const seconds = Number(saved.intervalSeconds);
+            if(Number.isFinite(seconds)) autosaveIntervalMs = Math.max(5000, Math.min(3600000, seconds * 1000));
+        }
+    }catch(error){ console.warn("No se pudieron leer los ajustes de autoguardado:",error); }
+}
+
+function saveAutosaveSettings(){
+    try{
+        localStorage.setItem(AUTOSAVE_SETTINGS_KEY, JSON.stringify({
+            enabled:autosaveEnabled,
+            intervalSeconds:Math.round(autosaveIntervalMs / 1000)
+        }));
+    }catch(error){ console.warn("No se pudieron guardar los ajustes de autoguardado:",error); }
+}
+
+function updateAutosaveSettingsUI(){
+    const enabledInput = document.getElementById("autosaveEnabledInput");
+    const intervalInput = document.getElementById("autosaveIntervalInput");
+    const status = document.getElementById("autosaveSettingsStatus");
+    if(enabledInput) enabledInput.checked = autosaveEnabled;
+    if(intervalInput){
+        intervalInput.value = String(Math.round(autosaveIntervalMs / 1000));
+        intervalInput.disabled = !autosaveEnabled;
+    }
+    if(status) status.textContent = autosaveEnabled
+        ? "Activo · cada " + (autosaveIntervalMs < 60000
+            ? Math.round(autosaveIntervalMs / 1000) + " segundos"
+            : (autosaveIntervalMs / 60000) + (autosaveIntervalMs === 60000 ? " minuto" : " minutos"))
+        : "Desactivado · no se guardarán cambios automáticamente.";
+}
+
+function restartAutosaveInterval(){
+    if(autosaveTimer){ clearInterval(autosaveTimer); autosaveTimer = null; }
+    if(autosaveEnabled) autosaveTimer = setInterval(()=>performAutosave(),autosaveIntervalMs);
+    updateAutosaveSettingsUI();
+}
+
+function initializeAutosaveSettings(){
+    readAutosaveSettings();
+    const enabledInput = document.getElementById("autosaveEnabledInput");
+    const intervalInput = document.getElementById("autosaveIntervalInput");
+    enabledInput?.addEventListener("change",()=>{
+        autosaveEnabled = enabledInput.checked;
+        saveAutosaveSettings();
+        restartAutosaveInterval();
+        updateAutosaveLabel(autosaveEnabled ? "Autoguardado activado" : "Autoguardado desactivado");
+    });
+    intervalInput?.addEventListener("change",()=>{
+        const seconds = Number(intervalInput.value);
+        if(Number.isFinite(seconds) && seconds > 0){
+            autosaveIntervalMs = seconds * 1000;
+            saveAutosaveSettings();
+            restartAutosaveInterval();
+        }
+    });
+    restartAutosaveInterval();
+}
 
 function openProjectDb(){
     if(!window.indexedDB) return Promise.reject(new Error("Este navegador no permite guardar proyectos localmente."));
@@ -16627,8 +16755,8 @@ function updateAutosaveLabel(message){
     if(label) label.textContent = message;
 }
 
-async function performAutosave(){
-    if(autosaveBusy || !scene || !objects) return;
+async function performAutosave(force=false){
+    if((!autosaveEnabled && !force) || autosaveBusy || !scene || !objects) return;
     autosaveBusy = true;
     try{
         await projectSkyboxReadPromise;
@@ -16645,8 +16773,9 @@ async function performAutosave(){
 }
 
 function scheduleProjectAutosave(){
-    if(autosaveTimer) clearTimeout(autosaveTimer);
-    autosaveTimer = setTimeout(()=>performAutosave(),1800);
+    if(!autosaveEnabled) return;
+    if(autosaveDebounceTimer) clearTimeout(autosaveDebounceTimer);
+    autosaveDebounceTimer = setTimeout(()=>performAutosave(),1800);
 }
 
 function clearCurrentProjectObjects(){
@@ -16667,6 +16796,50 @@ function clearCurrentProjectObjects(){
     if(typeof refreshOutliner === "function") refreshOutliner();
 }
 
+function restoreLoadedBoneHelpers(roots){
+    // ObjectLoader restaura los helpers visuales, pero las referencias circulares
+    // targetBone/model no se serializan. Se vuelven a conectar al abrir el proyecto.
+    boneHelpers.length = 0;
+    (roots || []).forEach(model=>{
+        const bones = [];
+        const helpers = [];
+        model.traverse(node=>{
+            if(node.isBone) bones.push(node);
+            if(node.userData?.isBoneHelper) helpers.push(node);
+        });
+        model.userData.bones = bones;
+        model.userData.boneHelpers = helpers;
+
+        let helperRoot = model.getObjectByName("BoneHelpers");
+        if(!helperRoot){
+            helperRoot = new THREE.Group();
+            helperRoot.name = "BoneHelpers";
+            model.add(helperRoot);
+        }
+        model.userData.helperRoot = helperRoot;
+
+        helpers.forEach(helper=>{
+            let bone = helper.parent?.isBone ? helper.parent : null;
+            if(!bone){
+                bone = bones.find(candidate=>candidate.name === helper.name) || null;
+            }
+            if(!bone) return;
+            helper.userData.isBoneHelper = true;
+            helper.userData.targetBone = bone;
+            helper.userData.model = model;
+            helper.userData.editorUI = true;
+            helper.userData.rigController = true;
+            bone.userData.isBone = true;
+            if(helper.parent !== bone) bone.add(helper);
+            if(!boneHelpers.includes(helper)) boneHelpers.push(helper);
+        });
+        if(typeof initializeRigControllers === "function"){
+            initializeRigControllers(model);
+        }
+    });
+    if(typeof updateBoneHelpers === "function") updateBoneHelpers();
+}
+
 async function loadProjectRecord(record){
     if(!record || !Array.isArray(record.roots)) throw new Error("El proyecto no contiene datos válidos.");
     clearCurrentProjectObjects();
@@ -16677,6 +16850,7 @@ async function loadProjectRecord(record){
         scene.add(root);
         loadedRoots.push(root);
     }
+    restoreLoadedBoneHelpers(loadedRoots);
     const uuidMap = new Map();
     loadedRoots.forEach(root=>root.traverse(node=>uuidMap.set(node.uuid,node)));
     objects.length = 0;
@@ -16976,7 +17150,7 @@ projectNameInput.addEventListener("keydown",event=>{
 window.createNewProject = async function(){
     const shouldContinue = await toasterConfirm({title:"Crear proyecto nuevo",message:"Se iniciará una escena vacía. Tu trabajo actual se conservará en el autoguardado y podrás recuperarlo más tarde.",confirmText:"Crear proyecto"});
     if(!shouldContinue) return;
-    await performAutosave();
+    await performAutosave(true);
     sessionStorage.setItem("toaster1d_skip_autorestore","1");
     window.location.reload();
 };
@@ -16999,15 +17173,15 @@ window.addEventListener("load",async()=>{
     }
 });
 
-// Periodic autosave plus quick saves after editor interactions.
-setInterval(()=>performAutosave(),10000);
-window.addEventListener("pointerup",scheduleProjectAutosave,true);
-window.addEventListener("change",scheduleProjectAutosave,true);
-window.addEventListener("input",scheduleProjectAutosave,true);
-window.addEventListener("pagehide",()=>{ performAutosave(); });
-document.addEventListener("visibilitychange",()=>{
-    if(document.visibilityState === "hidden") performAutosave();
+// Autoguardado configurable desde Ajustes.
+initializeAutosaveSettings();
+
+// Guardar al cerrar solo si el autoguardado está activado.
+window.addEventListener("pagehide", () => {
+    if(autosaveEnabled) performAutosave();
 });
+
+
 transform.addEventListener("objectChange",scheduleProjectAutosave);
 
 
