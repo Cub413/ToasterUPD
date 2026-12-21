@@ -5723,20 +5723,28 @@ function autoKeyTransformChanged(){
     }
 }
 transform.addEventListener("objectChange", () => {
-    if (
-        selectionGroup &&
-        selectedObjects.length > 1
-    ) {
-        const delta = new THREE.Vector3();
-        delta.subVectors(
-            selectionGroup.position,
-            selectionGroup.userData.lastPos || selectionGroup.position.clone()
-        );
-        selectedObjects.forEach(obj => obj.position.add(delta));
-        selectionGroup.userData.lastPos = selectionGroup.position.clone();
-    }
-    // Guardar después de aplicar el movimiento también a selecciones múltiples.
     autoKeyTransformChanged();
+
+    if (
+        !selectionGroup ||
+        selectedObjects.length <= 1
+    ) return;
+
+    const delta = new THREE.Vector3();
+
+    delta.subVectors(
+        selectionGroup.position,
+        selectionGroup.userData.lastPos ||
+        selectionGroup.position.clone()
+    );
+
+    selectedObjects.forEach(obj => {
+
+        obj.position.add(delta);
+    });
+
+    selectionGroup.userData.lastPos =
+        selectionGroup.position.clone();
 });
 markEditorUI(transform);
 transform.userData.editorUI = true;
@@ -16449,7 +16457,10 @@ function serializeProjectRoot(root){
     // índices, grupos, morph targets y atributos de skinning.
     const geometryOriginals = [];
     root.traverse(node=>{
-        if(!node.isMesh || !node.geometry || !node.geometry.isBufferGeometry) return;
+        // IMPORTANTE: los controladores personalizados pueden ser THREE.Line,
+        // THREE.LineSegments o Points (por ejemplo EdgesGeometry), no solo Mesh.
+        // ObjectLoader no siempre registra sus subclases de BufferGeometry.
+        if(!node.geometry || !node.geometry.isBufferGeometry) return;
         const geometry = node.geometry;
         if(geometry.type !== "BufferGeometry"){
             geometryOriginals.push([node, geometry]);
@@ -16974,17 +16985,27 @@ async function saveSelectedModelToLibrary(nameOverride=null){
     await refreshModelLibraryList();
     return record;
 }
+function normalizeSerializedBufferGeometries(rootJson){
+    if(!rootJson || typeof rootJson !== "object") return rootJson;
+    const geometries = rootJson.geometries || [];
+    for(const geometry of geometries){
+        if(!geometry || geometry.type === "BufferGeometry") continue;
+        // Custom geometry JSON (EdgesGeometry, WireframeGeometry, etc.) may
+        // carry the actual vertex data under data.attributes. Re-label it as
+        // standard BufferGeometry so ObjectLoader uses BufferGeometryLoader.
+        if(geometry.data && (geometry.data.attributes || geometry.data.index || geometry.data.morphAttributes)){
+            geometry.type = "BufferGeometry";
+            delete geometry.parameters;
+        }
+    }
+    return rootJson;
+}
+
 async function loadModelFromLibrary(id){
     const records=await getModelLibraryRecords();
     const record=records.find(item=>item.id===id);
     if(!record) throw new Error("No se encontró el modelo.");
-    const safeRootData = JSON.parse(JSON.stringify(record.root));
-    (safeRootData.geometries || []).forEach(geometry=>{
-        if(geometry?.type && geometry.type !== "BufferGeometry" && geometry.data?.attributes){
-            geometry.type = "BufferGeometry";
-            delete geometry.parameters;
-        }
-    });
+    const safeRootData = normalizeSerializedBufferGeometries(JSON.parse(JSON.stringify(record.root)));
     const root=new THREE.ObjectLoader().parse(safeRootData);
     // UUID nuevos por instancia: permite añadir varias copias sin mezclar vínculos.
     const uuidMap=new Map();
@@ -17045,14 +17066,7 @@ async function importModelLibraryFile(file){
         throw new Error("El archivo no es un modelo válido de Toaster.");
     // Normalizar tipos de geometría exportados por GLTF u otras extensiones.
     // Las geometrías BufferGeometry son portables entre ObjectLoader/GLTFLoader.
-    const normalizedRoot = JSON.parse(JSON.stringify(record.root));
-    const geometryRecords = normalizedRoot.geometries || [];
-    geometryRecords.forEach(geometry=>{
-        if(geometry?.type && geometry.type !== "BufferGeometry" && geometry.data?.attributes){
-            geometry.type = "BufferGeometry";
-            delete geometry.parameters;
-        }
-    });
+    const normalizedRoot = normalizeSerializedBufferGeometries(JSON.parse(JSON.stringify(record.root)));
     try{new THREE.ObjectLoader().parse(normalizedRoot);}
     catch(error){
         console.warn("Modelo incompatible con ObjectLoader:",error);
