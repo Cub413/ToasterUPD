@@ -13950,7 +13950,25 @@ function makeRigControllerGeometry(shape) {
         case "arrow": geometry = lineShape([[0,1,0],[.38,.25,0],[.14,.25,0],[.14,-.8,0],[-.14,-.8,0],[-.14,.25,0],[-.38,.25,0]], true); break;
         case "sphere": geometry = new THREE.SphereGeometry(.55, 12, 8); break;
         case "cross": geometry = lineShape([[-.8,0,0],[.8,0,0],[0,-.8,0],[0,.8,0]]); break;
-        case "cube": geometry = serializableEdges(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.2,1.2,1.2))); break;
+        // Cube wire: segmentos explícitos en BufferGeometry estándar.
+        // No usar EdgesGeometry aquí: su tipo serializado puede no ser reconocido
+        // por ObjectLoader al recuperar modelos desde la galería.
+        case "cube": geometry = lineShape([
+            [-.6,-.6,-.6],[ .6,-.6,-.6],
+            [ .6,-.6,-.6],[ .6, .6,-.6],
+            [ .6, .6,-.6],[-.6, .6,-.6],
+            [-.6, .6,-.6],[-.6,-.6,-.6],
+
+            [-.6,-.6, .6],[ .6,-.6, .6],
+            [ .6,-.6, .6],[ .6, .6, .6],
+            [ .6, .6, .6],[-.6, .6, .6],
+            [-.6, .6, .6],[-.6,-.6, .6],
+
+            [-.6,-.6,-.6],[-.6,-.6, .6],
+            [ .6,-.6,-.6],[ .6,-.6, .6],
+            [ .6, .6,-.6],[ .6, .6, .6],
+            [-.6, .6,-.6],[-.6, .6, .6]
+        ]); break;
         case "cubeSolid": geometry = new THREE.BoxGeometry(1.05,1.05,1.05); break;
         case "pyramid": {
             const s = new THREE.ConeGeometry(.8,1.25,4,1);
@@ -17548,11 +17566,33 @@ async function travelEditorHistory(from, to){
     const previousProjectName = activeProjectName;
     const current = makeEditorHistorySnapshot();
     if(!destination || !current) { updateEditorHistoryButtons(); return; }
+
+    // La cámara de navegación del viewport no pertenece al historial de edición.
+    // Guardamos su estado en vivo antes de restaurar el snapshot y lo reponemos
+    // después, evitando saltos al hacer Undo/Redo aunque el snapshot tenga otra vista.
+    const liveCameraState = {
+        position: camera.position.clone(),
+        quaternion: camera.quaternion.clone(),
+        zoom: camera.zoom,
+        target: orbit.target.clone(),
+        up: camera.up.clone()
+    };
+
     to.push(current);
     editorHistoryBusy = true;
     updateEditorHistoryButtons();
     try {
         await loadProjectRecord(destination);
+
+        camera.position.copy(liveCameraState.position);
+        camera.quaternion.copy(liveCameraState.quaternion);
+        camera.zoom = liveCameraState.zoom;
+        camera.up.copy(liveCameraState.up);
+        camera.updateProjectionMatrix();
+        orbit.target.copy(liveCameraState.target);
+        orbit.update();
+        camera.updateMatrixWorld(true);
+
         activeProjectId = previousProjectId;
         activeProjectName = previousProjectName;
         editorHistoryBefore = null;
