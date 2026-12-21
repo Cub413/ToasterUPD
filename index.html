@@ -3998,28 +3998,11 @@ box-shadow:0 4px 12px rgba(0,0,0,.35);
             <div class="rigRow">
                 <label>Shape</label>
                 <select id="rigShapeSelect">
-                    <option value="ring">Ring</option>
-                    <option value="circle">Circle</option>
-                    <option value="diamond">Diamond</option>
-                    <option value="square">Square</option>
-                    <option value="arrow">Arrow</option>
-                    <option value="sphere">Sphere</option>
-                    <option value="cross">Cross</option>
-                    <option value="cube">Cube (wire)</option>
-                    <option value="cubeSolid">Cube (solid)</option>
-                    <option value="pyramid">Pyramid</option>
-                    <option value="cone">Cone</option>
-                    <option value="axis">3-Axis arrows</option>
-                    <option value="arc">Rotation arc</option>
-                    <option value="octa">Octahedron</option>
-                    <option value="faceEye">Face · Eye</option>
-                    <option value="faceBrow">Face · Eyebrow</option>
-                    <option value="faceLid">Face · Eyelid</option>
-                    <option value="facePupil">Face · Pupil</option>
-                    <option value="faceMouth">Face · Mouth</option>
-                    <option value="faceJaw">Face · Jaw</option>
-                    <option value="faceCheek">Face · Cheek</option>
-                    <option value="faceNose">Face · Nose</option>
+                    <option value="diamond">Diamante</option>
+                    <option value="cube">Cubo (wire)</option>
+                    <option value="circle">Círculo</option>
+                    <option value="square">Cuadrado</option>
+                    <option value="arrows4">Flechas (4 direcciones)</option>
                 </select>
             </div>
             <div class="rigRow">
@@ -13925,145 +13908,102 @@ const rigApplyAllBtn = document.getElementById("rigApplyAll");
 const rigGeometryCache = new Map();
 const rigMaterialCache = new Map();
 
+function normalizeRigShape(shape) {
+    // Compatibilidad con formas antiguas guardadas en modelos de la galería.
+    const aliases = {
+        ring: "circle", sphere: "circle", arc: "circle", faceEye: "circle",
+        facePupil: "circle", faceCheek: "circle", cross: "arrows4",
+        arrow: "arrows4", axis: "arrows4", cubeSolid: "cube",
+        pyramid: "cube", cone: "cube", faceBrow: "square", faceLid: "square",
+        faceMouth: "square", octa: "diamond", faceJaw: "diamond", faceNose: "diamond"
+    };
+    const normalized = aliases[shape] || shape;
+    return ["diamond", "cube", "circle", "square", "arrows4"].includes(normalized)
+        ? normalized : "circle";
+}
+
 function makeRigControllerGeometry(shape) {
+    shape = normalizeRigShape(shape);
     if (rigGeometryCache.has(shape)) return rigGeometryCache.get(shape);
-    let geometry;
-    // EdgesGeometry es un BufferGeometry en tiempo de ejecución, pero Three.js
-    // lo serializa con type="EdgesGeometry". ObjectLoader no registra ese tipo
-    // en Geometries y falla al volver a cargar modelos guardados.
-    // Copiar sus atributos a un BufferGeometry estándar evita ese problema.
-    const serializableEdges = source => {
-        const result = new THREE.BufferGeometry().copy(source);
-        result.type = "BufferGeometry";
-        source.dispose();
-        return result;
+    // Únicamente BufferGeometry estándar con segmentos explícitos. Esto evita
+    // EdgesGeometry/TorusGeometry y sus tipos especiales en ObjectLoader.
+    const geometry = new THREE.BufferGeometry();
+    const positions = [];
+    const segment = (a,b) => positions.push(a[0],a[1],a[2]||0,b[0],b[1],b[2]||0);
+    const polyline = (pts,closed=false) => {
+        for(let i=0;i<pts.length-1;i++) segment(pts[i],pts[i+1]);
+        if(closed && pts.length>2) segment(pts[pts.length-1],pts[0]);
     };
-    const lineShape = (points, closed=false) => {
-        const pts = points.map(p => new THREE.Vector3(p[0], p[1], p[2] || 0));
-        if (closed && pts.length) pts.push(pts[0].clone());
-        return new THREE.BufferGeometry().setFromPoints(pts);
-    };
-    switch (shape) {
-        case "circle": geometry = new THREE.TorusGeometry(0.72, 0.055, 6, 32); break;
-        case "diamond": geometry = lineShape([[0,0.9,0],[0.7,0,0],[0,-0.9,0],[-0.7,0,0]], true); break;
-        case "square": geometry = lineShape([[-.65,-.65,0],[.65,-.65,0],[.65,.65,0],[-.65,.65,0]], true); break;
-        case "arrow": geometry = lineShape([[0,1,0],[.38,.25,0],[.14,.25,0],[.14,-.8,0],[-.14,-.8,0],[-.14,.25,0],[-.38,.25,0]], true); break;
-        case "sphere": geometry = new THREE.SphereGeometry(.55, 12, 8); break;
-        case "cross": geometry = lineShape([[-.8,0,0],[.8,0,0],[0,-.8,0],[0,.8,0]]); break;
-        // Cube wire: segmentos explícitos en BufferGeometry estándar.
-        // No usar EdgesGeometry aquí: su tipo serializado puede no ser reconocido
-        // por ObjectLoader al recuperar modelos desde la galería.
-        case "cube": geometry = lineShape([
-            [-.6,-.6,-.6],[ .6,-.6,-.6],
-            [ .6,-.6,-.6],[ .6, .6,-.6],
-            [ .6, .6,-.6],[-.6, .6,-.6],
-            [-.6, .6,-.6],[-.6,-.6,-.6],
-
-            [-.6,-.6, .6],[ .6,-.6, .6],
-            [ .6,-.6, .6],[ .6, .6, .6],
-            [ .6, .6, .6],[-.6, .6, .6],
-            [-.6, .6, .6],[-.6,-.6, .6],
-
-            [-.6,-.6,-.6],[-.6,-.6, .6],
-            [ .6,-.6,-.6],[ .6,-.6, .6],
-            [ .6, .6,-.6],[ .6, .6, .6],
-            [-.6, .6,-.6],[-.6, .6, .6]
-        ]); break;
-        case "cubeSolid": geometry = new THREE.BoxGeometry(1.05,1.05,1.05); break;
-        case "pyramid": {
-            const s = new THREE.ConeGeometry(.8,1.25,4,1);
-            s.rotateY(Math.PI/4); geometry = serializableEdges(new THREE.EdgesGeometry(s)); s.dispose(); break;
+    switch(shape) {
+        case "diamond":
+            polyline([[0,.9,0],[.7,0,0],[0,-.9,0],[-.7,0,0]],true);
+            break;
+        case "cube": {
+            const a=[-.58,-.58,-.58], b=[.58,-.58,-.58], c=[.58,.58,-.58], d=[-.58,.58,-.58];
+            const e=[-.58,-.58,.58], f=[.58,-.58,.58], g=[.58,.58,.58], h=[-.58,.58,.58];
+            polyline([a,b,c,d],true); polyline([e,f,g,h],true);
+            segment(a,e); segment(b,f); segment(c,g); segment(d,h);
+            break;
         }
-        case "cone": geometry = serializableEdges(new THREE.EdgesGeometry(new THREE.ConeGeometry(.65,1.2,12,1))); break;
-        case "axis": geometry = lineShape([
-            [0,0,0],[.9,0,0],[.68,.13,0],[.9,0,0],[.68,-.13,0],
-            [0,0,0],[0,.9,0],[.13,.68,0],[0,.9,0],[-.13,.68,0],
-            [0,0,0],[0,0,.9],[.13,0,.68],[0,0,.9],[-.13,0,.68]
-        ]); break;
-        case "arc": {
-            const pts = [];
-            for(let i=0;i<=28;i++){ const a=(-Math.PI*.8)+(Math.PI*1.6*i/28); pts.push([Math.cos(a)*.75,Math.sin(a)*.75,0]); }
-            geometry = lineShape(pts); break;
+        case "circle": {
+            const pts=[];
+            for(let i=0;i<48;i++){const a=i/48*Math.PI*2;pts.push([Math.cos(a)*.72,Math.sin(a)*.72,0]);}
+            polyline(pts,true);
+            break;
         }
-        case "octa": geometry = serializableEdges(new THREE.EdgesGeometry(new THREE.OctahedronGeometry(.72,0))); break;
-        // Face rig control silhouettes: lightweight line geometry, no IK or deformation solver.
-        case "faceEye": geometry = lineShape([[-.75,0,0],[-.45,.28,0],[0,.38,0],[.45,.28,0],[.75,0,0],[.45,-.28,0],[0,-.38,0],[-.45,-.28,0]],true); break;
-        case "faceBrow": geometry = lineShape([[-.8,-.08,0],[-.45,.12,0],[0,.2,0],[.45,.12,0],[.8,-.08,0]]); break;
-        case "faceLid": geometry = lineShape([[-.8,0,0],[-.45,.18,0],[0,.23,0],[.45,.18,0],[.8,0,0]]); break;
-        case "facePupil": geometry = new THREE.CircleGeometry(.28,16); break;
-        case "faceMouth": geometry = lineShape([[-.8,.12,0],[-.4,-.08,0],[0,-.15,0],[.4,-.08,0],[.8,.12,0]]); break;
-        case "faceJaw": geometry = lineShape([[-.75,.45,0],[-.65,-.15,0],[-.35,-.55,0],[0,-.68,0],[.35,-.55,0],[.65,-.15,0],[.75,.45,0]]); break;
-        case "faceCheek": geometry = serializableEdges(new THREE.EdgesGeometry(new THREE.SphereGeometry(.38,10,7))); break;
-        case "faceNose": geometry = lineShape([[0,.55,0],[-.25,-.2,0],[0,-.38,0],[.25,-.2,0]]); break;
-        default: geometry = new THREE.TorusGeometry(.72,.09,6,28);
+        case "square":
+            polyline([[-.65,-.65,0],[.65,-.65,0],[.65,.65,0],[-.65,.65,0]],true);
+            break;
+        case "arrows4":
+            segment([0,-.52,0],[0,.52,0]); segment([-.52,0,0],[.52,0,0]);
+            segment([0,.9,0],[-.22,.62,0]); segment([0,.9,0],[.22,.62,0]);
+            segment([0,-.9,0],[-.22,-.62,0]); segment([0,-.9,0],[.22,-.62,0]);
+            segment([-.9,0,0],[-.62,-.22,0]); segment([-.9,0,0],[-.62,.22,0]);
+            segment([.9,0,0],[.62,-.22,0]); segment([.9,0,0],[.62,.22,0]);
+            break;
     }
-    rigGeometryCache.set(shape, geometry);
+    geometry.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+    geometry.computeBoundingSphere();
+    rigGeometryCache.set(shape,geometry);
     return geometry;
 }
 
 function rigMaterial(color, shape) {
-    const key = color + "|" + shape;
-    if (rigMaterialCache.has(key)) return rigMaterialCache.get(key);
-    const lineShape = ["square","cross","diamond","arrow","cube","pyramid","cone","axis","arc","octa","faceEye","faceBrow","faceLid","faceMouth","faceJaw","faceCheek","faceNose"].includes(shape);
-    const material = lineShape
-        ? new THREE.LineBasicMaterial({color, depthTest:false, depthWrite:false, transparent:true, opacity:.98})
-        : new THREE.MeshBasicMaterial({color, wireframe:shape==="sphere", transparent:true, opacity:.94, depthTest:false, depthWrite:false, side:THREE.DoubleSide});
-    rigMaterialCache.set(key, material);
+    shape=normalizeRigShape(shape);
+    const key=color+"|"+shape;
+    if(rigMaterialCache.has(key)) return rigMaterialCache.get(key);
+    const material=new THREE.LineBasicMaterial({color,depthTest:false,depthWrite:false,transparent:true,opacity:.98});
+    rigMaterialCache.set(key,material);
     return material;
 }
 
 function applyRigController(helper, shape, color, size) {
-    if (!helper || !helper.userData?.isBoneHelper) return false;
-    const bone = helper.userData.targetBone;
-    if (!bone) return false;
-
-    const old = helper.getObjectByName("__customRigShape");
-    if (old) {
-        helper.remove(old);
-        // Geometry/material are cached and shared by controllers; do not dispose here.
-    }
-
-    // Oculta TODO el dibujo original del helper (incluidos meshes anidados).
-    // El modelo bone1.gltf puede tener la esfera blanca dentro de varios Groups,
-    // por eso ocultar solo los hijos directos no era suficiente.
-    helper.traverse(node => {
-        if (node === helper || node.userData?.isRigControllerVisual) return;
-        if (node.isMesh || node.isLine || node.isLineSegments || node.isPoints || node.isSprite) {
-            node.visible = false;
-        }
+    if(!helper || !helper.userData?.isBoneHelper) return false;
+    const bone=helper.userData.targetBone;
+    if(!bone) return false;
+    shape=normalizeRigShape(shape);
+    const old=helper.getObjectByName("__customRigShape");
+    if(old) helper.remove(old);
+    helper.traverse(node=>{
+        if(node===helper || node.userData?.isRigControllerVisual) return;
+        if(node.isMesh || node.isLine || node.isLineSegments || node.isPoints || node.isSprite) node.visible=false;
     });
-
-    const geometry = makeRigControllerGeometry(shape);
-    const material = rigMaterial(color, shape);
-    const lineShapes = ["square","cross","diamond","arrow","cube","pyramid","cone","axis","arc","octa","faceEye","faceBrow","faceLid","faceMouth","faceJaw","faceCheek","faceNose"];
-    const segmentedShapes = ["cube","pyramid","cone","axis","octa","faceCheek"];
-    const visual = lineShapes.includes(shape)
-        ? (segmentedShapes.includes(shape) ? new THREE.LineSegments(geometry, material) : new THREE.Line(geometry, material))
-        : new THREE.Mesh(geometry, material);
-
-    visual.name = "__customRigShape";
-    visual.userData.editorUI = true;
-    visual.userData.isRigControllerVisual = true;
-    visual.renderOrder = 10000;
-    visual.frustumCulled = false;
-    visual.scale.setScalar(Number(size) || 1);
+    const visual=new THREE.LineSegments(makeRigControllerGeometry(shape),rigMaterial(color,shape));
+    visual.name="__customRigShape";
+    visual.userData.editorUI=true;
+    visual.userData.isRigControllerVisual=true;
+    visual.renderOrder=10000;
+    visual.frustumCulled=false;
+    visual.scale.setScalar(Number(size)||1);
     helper.add(visual);
-
-    // A distinct visual offset prevents the controller from covering the bone origin.
-    visual.position.set(0, 0, 0);
-    helper.userData.rigShape = shape;
-    helper.userData.rigColor = color;
-    helper.userData.rigSize = Number(size) || 1;
-    bone.userData.rigShape = shape;
-    bone.userData.rigColor = color;
-    bone.userData.rigSize = Number(size) || 1;
-    bone.userData.rigController = {
-        type: "custom",
-        shape,
-        color,
-        size: Number(size) || 1,
-        ik: false
-    };
+    visual.position.set(0,0,0);
+    helper.userData.rigShape=shape;
+    helper.userData.rigColor=color;
+    helper.userData.rigSize=Number(size)||1;
+    bone.userData.rigShape=shape;
+    bone.userData.rigColor=color;
+    bone.userData.rigSize=Number(size)||1;
+    bone.userData.rigController={type:"custom",shape,color,size:Number(size)||1,ik:false};
     return true;
 }
 
@@ -14108,7 +14048,7 @@ function initializeRigControllers(model) {
         const data = bone?.userData?.rigController || {};
         applyRigController(
             helper,
-            data.shape || bone?.userData?.rigShape || "ring",
+            normalizeRigShape(data.shape || bone?.userData?.rigShape || "circle"),
             data.color || bone?.userData?.rigColor || "#ff9b38",
             data.size || bone?.userData?.rigSize || 1
         );
