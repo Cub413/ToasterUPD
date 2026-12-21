@@ -3643,6 +3643,12 @@ input, textarea, button, select{
 #rigControlsBox input[type=color]{width:30px;height:25px;padding:0;border:0;background:transparent}
 #rigControlsBox .rigHint{color:#888;line-height:1.4}
 
+
+#editorHistoryControls{display:flex;align-items:center;gap:4px;margin-left:8px;}
+.editorHistoryBtn{width:27px;height:24px;border:1px solid #333;border-radius:6px;background:#222;color:#eee;cursor:pointer;font-size:12px;}
+.editorHistoryBtn:disabled{opacity:.3;cursor:default;}
+.editorHistoryBtn:not(:disabled):active{background:#444;transform:scale(.95);}
+
 </style>
 </head>
 
@@ -4978,6 +4984,10 @@ Scale -
     </div>
 </div>
 <div class="topbar">
+<div id="editorHistoryControls" title="Historial de edición">
+<button id="editorUndoBtn" class="editorHistoryBtn" title="Deshacer (Ctrl+Z)" aria-label="Deshacer" disabled><i class="fa-solid fa-rotate-left"></i></button>
+<button id="editorRedoBtn" class="editorHistoryBtn" title="Rehacer (Ctrl+Y)" aria-label="Rehacer" disabled><i class="fa-solid fa-rotate-right"></i></button>
+</div>
 
 <button
     id="openSplashBtn"
@@ -5599,6 +5609,30 @@ style="
 </button>
     <input id="renameInput" type="text" style="position:absolute; opacity:0; pointer-events:none;">
 </div>
+
+
+<script>
+/* Cache offline: instala el Service Worker y toma el control tras la primera carga. */
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", async () => {
+    try {
+      const registration = await navigator.serviceWorker.register("./sw.js");
+      if (!navigator.serviceWorker.controller) {
+        navigator.serviceWorker.addEventListener("controllerchange", () => {
+          if (!sessionStorage.getItem("toaster_sw_reloaded")) {
+            sessionStorage.setItem("toaster_sw_reloaded", "1");
+            location.reload();
+          }
+        }, { once: true });
+      } else {
+        sessionStorage.removeItem("toaster_sw_reloaded");
+      }
+    } catch (error) {
+      console.warn("No se pudo activar el caché offline:", error);
+    }
+  });
+}
+</script>
 
 <!-- IMPORTMAP (OBLIGATORIO COMO PEDISTE) -->
 <script type="importmap">
@@ -11488,6 +11522,17 @@ async function getVideosFromGallery() {
     });
 }
 
+async function deleteVideoFromGallery(id) {
+    const db = await openVideoGalleryDb();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(VIDEO_GALLERY_STORE, "readwrite");
+        tx.objectStore(VIDEO_GALLERY_STORE).delete(id);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error || new Error("No se pudo eliminar el vídeo."));
+        tx.onabort = () => reject(tx.error || new Error("Se canceló la eliminación del vídeo."));
+    });
+}
+
 function showDownloadNotice() {
     document.getElementById("downloadNoticeOverlay").style.display = "flex";
 }
@@ -11557,7 +11602,30 @@ async function refreshVideoGallery() {
                 window.setTimeout(() => URL.revokeObjectURL(url), 60000);
                 showDownloadNotice();
             });
-            actions.append(viewBtn, downloadBtn);
+            const deleteBtn = document.createElement("button");
+            deleteBtn.type = "button";
+            deleteBtn.textContent = "Eliminar";
+            deleteBtn.title = "Eliminar este vídeo guardado";
+            deleteBtn.style.background = "#8b3030";
+            deleteBtn.addEventListener("click", async () => {
+                if (!confirm(`¿Eliminar \"${item.name || "este vídeo"}\" de la galería?`)) return;
+                try {
+                    await deleteVideoFromGallery(item.id);
+                    if (galleryPreviewObjectUrl) {
+                        URL.revokeObjectURL(galleryPreviewObjectUrl);
+                        galleryPreviewObjectUrl = null;
+                        galleryVideoPreview.pause();
+                        galleryVideoPreview.removeAttribute("src");
+                        galleryVideoPreview.load();
+                        galleryVideoPreview.style.display = "none";
+                    }
+                    await refreshVideoGallery();
+                } catch (error) {
+                    console.error("No se pudo eliminar el vídeo:", error);
+                    alert("No se pudo eliminar el vídeo. Inténtalo de nuevo.");
+                }
+            });
+            actions.append(viewBtn, downloadBtn, deleteBtn);
             row.append(info, actions);
             videoGalleryList.appendChild(row);
         });
@@ -13786,8 +13854,17 @@ function updateBoneHelpers() {
     
     boneHelpers.forEach(helper => {
         
+        // Reforzar la ocultación al recalcular el rig o cambiar el viewport.
+        helper.traverse(node => {
+            if (node === helper || node.userData?.isRigControllerVisual) return;
+            if (node.isMesh || node.isLine || node.isLineSegments || node.isPoints || node.isSprite) {
+                node.visible = false;
+            }
+        });
+
         const bone =
             helper.userData.targetBone;
+        if (!bone) return;
         bone.add(helper);
         const helperRoot =
             helper.parent;
@@ -13905,9 +13982,14 @@ function applyRigController(helper, shape, color, size) {
         // Geometry/material are cached and shared by controllers; do not dispose here.
     }
 
-    // Keep the imported helper structure intact, but visually replace its template meshes.
-    helper.children.forEach(child => {
-        if (child !== old && child.isMesh) child.visible = false;
+    // Oculta TODO el dibujo original del helper (incluidos meshes anidados).
+    // El modelo bone1.gltf puede tener la esfera blanca dentro de varios Groups,
+    // por eso ocultar solo los hijos directos no era suficiente.
+    helper.traverse(node => {
+        if (node === helper || node.userData?.isRigControllerVisual) return;
+        if (node.isMesh || node.isLine || node.isLineSegments || node.isPoints || node.isSprite) {
+            node.visible = false;
+        }
     });
 
     const geometry = makeRigControllerGeometry(shape);
@@ -17282,7 +17364,138 @@ try {
     document.getElementById("numericKeyboard")?.remove();
 } catch(error) { console.warn("No se pudieron desactivar los teclados personalizados:",error); }
 
+
+/* =========================
+   HISTORIAL UNDO / REDO
+   Usa el mismo formato de snapshot que los proyectos para conservar
+   geometría, materiales, texturas, rigs, controladores y animaciones.
+========================= */
+const editorUndoStack = [];
+const editorRedoStack = [];
+const EDITOR_HISTORY_LIMIT = 40;
+let editorHistoryBefore = null;
+let editorHistoryBusy = false;
+let editorHistoryTimer = null;
+
+function makeEditorHistorySnapshot(){
+    try {
+        return buildProjectSnapshot(activeProjectName || "Edición", "__editor_history__");
+    } catch(error) {
+        console.warn("No se pudo crear el punto del historial:", error);
+        return null;
+    }
+}
+
+function editorHistorySignature(snapshot){
+    if(!snapshot) return "";
+    try { return JSON.stringify(snapshot); }
+    catch(error) { return ""; }
+}
+
+function beginEditorHistory(){
+    if(editorHistoryBusy || editorHistoryBefore) return;
+    editorHistoryBefore = makeEditorHistorySnapshot();
+}
+
+function commitEditorHistory(){
+    if(!editorHistoryBefore || editorHistoryBusy) return;
+    const before = editorHistoryBefore;
+    editorHistoryBefore = null;
+    const after = makeEditorHistorySnapshot();
+    if(!before || !after) return;
+    if(editorHistorySignature(before) === editorHistorySignature(after)) return;
+    editorUndoStack.push(before);
+    if(editorUndoStack.length > EDITOR_HISTORY_LIMIT) editorUndoStack.shift();
+    editorRedoStack.length = 0;
+    updateEditorHistoryButtons();
+}
+
+function updateEditorHistoryButtons(){
+    const undo = document.getElementById("editorUndoBtn");
+    const redo = document.getElementById("editorRedoBtn");
+    if(undo) undo.disabled = editorHistoryBusy || editorUndoStack.length === 0;
+    if(redo) redo.disabled = editorHistoryBusy || editorRedoStack.length === 0;
+}
+
+async function travelEditorHistory(from, to){
+    if(editorHistoryBusy || !from.length) return;
+    const destination = from.pop();
+    const previousProjectId = activeProjectId;
+    const previousProjectName = activeProjectName;
+    const current = makeEditorHistorySnapshot();
+    if(!destination || !current) { updateEditorHistoryButtons(); return; }
+    to.push(current);
+    editorHistoryBusy = true;
+    updateEditorHistoryButtons();
+    try {
+        await loadProjectRecord(destination);
+        activeProjectId = previousProjectId;
+        activeProjectName = previousProjectName;
+        editorHistoryBefore = null;
+    } catch(error) {
+        console.error("Error al restaurar el historial:", error);
+        to.pop();
+        from.push(destination);
+    } finally {
+        editorHistoryBusy = false;
+        updateEditorHistoryButtons();
+    }
+}
+
+function editorUndo(){ return travelEditorHistory(editorUndoStack, editorRedoStack); }
+function editorRedo(){ return travelEditorHistory(editorRedoStack, editorUndoStack); }
+
+// Captura acciones de edición comunes antes de que modifiquen la escena.
+// Se ignoran navegación, menús y controles que no alteran el proyecto.
+const editorHistoryTargets = [
+    "#renderer canvas", "input", "select", "textarea",
+    ".itemBtn", ".menuBtn", ".presetCard", ".objectItem",
+    "#copyBtn", "#deleteBtn",
+    "#saveKeyBtn", "#deleteKeyBtn", "#autoKeyBtn",
+    "#materialColor", "#materialOpacity", "#transparentTextureToggle",
+    "#addPanel button", "#meshPanel button", "#lightPanel button",
+    "#cameraPanel button", "#outliner button"
+].join(",");
+
+document.addEventListener("pointerdown", event => {
+    if(event.target.closest(editorHistoryTargets)) beginEditorHistory();
+}, true);
+document.addEventListener("pointerup", () => {
+    if(editorHistoryTimer) clearTimeout(editorHistoryTimer);
+    editorHistoryTimer = setTimeout(commitEditorHistory, 180);
+}, true);
+document.addEventListener("change", event => {
+    if(event.target.matches("input,select,textarea")) {
+        if(!editorHistoryBefore) beginEditorHistory();
+        setTimeout(commitEditorHistory, 80);
+    }
+}, true);
+
+// El gizmo puede empezar y terminar un arrastre sin que exista un botón DOM.
+transform.addEventListener("dragging-changed", event => {
+    // La cámara no forma parte del historial de edición.
+    if (transform.object === camera || transform.object?.userData?.isEditorCamera) return;
+    if(event.value) beginEditorHistory();
+    else setTimeout(commitEditorHistory, 80);
+});
+
+// Atajos de teclado, sin interferir con campos de texto.
+document.addEventListener("keydown", event => {
+    if(!(event.ctrlKey || event.metaKey) || event.altKey) return;
+    const tag = event.target && event.target.tagName;
+    if(tag === "INPUT" || tag === "TEXTAREA" || event.target?.isContentEditable) return;
+    const key = event.key.toLowerCase();
+    if(key === "z" && event.shiftKey) { event.preventDefault(); editorRedo(); }
+    else if(key === "z") { event.preventDefault(); editorUndo(); }
+    else if(key === "y") { event.preventDefault(); editorRedo(); }
+});
+
+
 animate();
+
+document.getElementById("editorUndoBtn")?.addEventListener("click", editorUndo);
+document.getElementById("editorRedoBtn")?.addEventListener("click", editorRedo);
+updateEditorHistoryButtons();
 
 /* RESIZE */
 addEventListener("resize",()=>{

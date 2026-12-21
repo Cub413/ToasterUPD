@@ -1,0 +1,14 @@
+Toaster1D - caché offline
+
+Cómo funciona:
+1. Abre la app con internet desde HTTPS o localhost.
+2. La primera carga descarga las librerías y recursos normalmente.
+3. El Service Worker guarda las respuestas GET en Cache Storage.
+4. En las siguientes visitas usa primero la copia guardada y puede funcionar sin internet.
+
+IMPORTANTE:
+- No abras index.html directamente como archivo file://. Los Service Workers requieren HTTPS o localhost.
+- Si lo empaquetas como APK, sirve estos archivos desde un origen local HTTP (por ejemplo WebViewAssetLoader/servidor local) o HTTPS y habilita Service Workers en WebView.
+- La primera apertura necesita internet para descargar recursos que todavía no estén guardados.
+- Si cambias las dependencias, incrementa CACHE_NAME en sw.js (por ejemplo toaster1d-assets-v2).
+- El navegador puede borrar caché bajo presión de almacenamiento; no es almacenamiento permanente garantizado.
