@@ -4563,7 +4563,8 @@ scene.add(cube);
         <div id="projectSaveSection">
             <label for="projectNameInput">Nombre del proyecto</label>
             <input id="projectNameInput" type="text" maxlength="60" placeholder="Mi proyecto" autocomplete="off">
-            <button id="saveNamedProjectBtn" type="button">Guardar proyecto</button>
+            <button id="saveNamedProjectBtn" type="button">Guardar proyecto completo</button>
+
         </div>
         <div id="projectOpenSection" style="display:none">
             <div class="projectListHeading">Mis proyectos guardados</div>
@@ -4571,6 +4572,20 @@ scene.add(cube);
         </div>
         <div id="projectManagerStatus" aria-live="polite"></div>
     </div>
+</div>
+
+<!-- MODEL LIBRARY -->
+<div id="modelLibraryOverlay" role="dialog" aria-modal="true" aria-label="Mis modelos" style="display:none;position:fixed;inset:0;z-index:1000001;background:rgba(0,0,0,.78);align-items:center;justify-content:center;padding:16px">
+  <div class="projectManagerWindow">
+    <div class="projectManagerHeader"><strong>Mis modelos</strong><button id="closeModelLibraryBtn" type="button" aria-label="Cerrar">✕</button></div>
+    <div class="projectListHeading" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <span>Modelos guardados en esta app</span>
+      <button id="importModelFileBtn" type="button">＋ Importar modelo</button>
+      <input id="importModelFileInput" type="file" accept=".json,application/json" style="display:none">
+    </div>
+    <div id="savedModelsList"><div class="projectListEmpty">Cargando biblioteca...</div></div>
+    <div id="modelLibraryStatus" aria-live="polite" style="min-height:18px;margin-top:10px;color:#9ed6a5;font-size:12px;text-align:center"></div>
+  </div>
 </div>
 
 <!-- SAVED VIDEO GALLERY -->
@@ -4922,6 +4937,8 @@ Scale -
 <button class="catBtn" onclick="document.getElementById('gltfInputHidden').click()">
     Importar GLTF
 </button>
+<button class="catBtn" id="quickSaveModelBtn" type="button">Guardar modelo</button>
+<button class="catBtn" id="openMyModelsBtn" type="button">Mis modelos</button>
 <input type="file" id="gltfInputHidden" accept=".gltf,.glb" style="display:none">
     <button class="catBtn" onclick="openCat('camera')">Camera</button>
 </div>
@@ -10001,210 +10018,64 @@ function reapplyNodeSystem(){
 
 
 function setViewportMode(mode) {
-    
     viewportMode = mode;
-
-    renderer.shadowMap.enabled =
-        (mode === "render");
-
-    const isRender =
-        mode === "render";
-
-    const isSolid =
-        mode === "solid";
-
-    const isWire =
-        mode === "wireframe";
-
-    const isTexture =
-        mode === "texture";
-
-    // =========================
-    // TRANSFORM CONTROLS
-    // =========================
-    
+    renderer.shadowMap.enabled = mode === "render";
+    const isRender = mode === "render";
+    const isSolid = mode === "solid";
+    const isWire = mode === "wireframe";
     transform.visible = !isRender;
-
-    // =========================
-    // GRID
-    // =========================
-    
     grid.visible = !isRender;
-    
-    // =========================
-    // SPAWN
-    // =========================
-    
     spawn.visible = !isRender;
-    
-    // =========================
-    // ICONOS / HELPERS
-    // =========================
-    
+
     objects.forEach(obj => {
-
-        // guardar materiales originales
-        saveOriginalMaterials(obj);
-       
-        // ocultar iconos editor
-        if (obj.userData.editorUI) {
-            
-            obj.visible = !isRender;
-        }
-        
-        // luces
-        if (obj.userData.type === "light") {
-            
-            obj.visible = !isRender;
-        }
-        
-        // materiales
+        if (obj.userData.editorUI || obj.userData.type === "light") obj.visible = !isRender;
         obj.traverse(child => {
-            
-            if (!child.isMesh)
-            return;
-
-            if (child.userData.isWater)
-            return;
-
-            const original =
-                child.userData.originalMaterial;
-
-            // =====================
-            // WIREFRAME
-            // =====================
-            
+            if (!child.isMesh || child.userData.isWater) return;
+            // Keep a permanent, independent copy of the real material. Never use
+            // the temporary wireframe/solid material as the source for a later mode.
+            if (!child.userData.originalMaterial) {
+                const current = child.material;
+                child.userData.originalMaterial = Array.isArray(current)
+                    ? current.map(m => m.clone()) : current.clone();
+            }
+            const original = child.userData.originalMaterial;
+            const originals = Array.isArray(original) ? original : [original];
             if (isWire) {
-
-                child.material =
-                    new THREE.MeshBasicMaterial({
-
-                        color:0xffffff,
-                        wireframe:true
+                child.material = originals.map(() => new THREE.MeshBasicMaterial({color:0xffffff, wireframe:true}));
+            } else if (isSolid) {
+                child.material = originals.map(mat => {
+                    const solid = new THREE.MeshStandardMaterial({
+                        color: mat.color ? mat.color.clone() : new THREE.Color(0xaaaaaa),
+                        roughness: mat.roughness ?? 1,
+                        metalness: mat.metalness ?? 0
                     });
-
-                child.material.needsUpdate = true;
+                    solid.map = null;
+                    return solid;
+                });
+            } else {
+                // Texture and Render both restore the complete original material,
+                // including map, normalMap, alphaMap, UV transforms and parameters.
+                child.material = originals.map(mat => {
+                    const restored = mat.clone();
+                    restored.wireframe = false;
+                    restored.needsUpdate = true;
+                    return restored;
+                });
             }
-            
-            // =====================
-            // SOLID
-            // =====================
-            
-            else if (isSolid) {
-
-                if(Array.isArray(original)){
-
-    child.material =
-        original.map(mat =>
-            new THREE.MeshStandardMaterial({
-                color: mat.color
-            })
-        );
-
-}else{
-
-    child.material =
-        new THREE.MeshStandardMaterial({
-            color:
-            original?.color ||
-            new THREE.Color(0xaaaaaa)
-        });
-}
-
-                child.material.needsUpdate = true;
-            }
-            
-            // =====================
-            // TEXTURE
-            // =====================
-            
-            else if (isTexture) {
-
-                if (original) {
-    
-    if (Array.isArray(original)) {
-        
-        child.material =
-            original.map(mat =>
-                mat.clone()
-            );
-        
-        child.material.forEach(mat =>
-            mat.needsUpdate = true
-        );
-        
-    } else {
-        
-        child.material =
-            original.clone();
-        
-        child.material.needsUpdate = true;
-    }
-}
-            }
-            
-            // =====================
-            // RENDER
-            // =====================
-            
-            else if (isRender) {
-    
-    if (original) {
-        
-        if (Array.isArray(original)) {
-            
-            child.material = original.map(mat => {
-                const clone = mat.clone();
-                clone.wireframe = false;
-                clone.needsUpdate = true;
-                return clone;
-            });
-            
-        } else if (typeof original.clone === "function") {
-            
-            child.material = original.clone();
-            child.material.wireframe = false;
-            child.material.needsUpdate = true;
-            
-        } else {
-            
-            child.material = original;
-        }
-    }
-}
+            if (!Array.isArray(original)) child.material = child.material[0];
+            if (Array.isArray(child.material)) child.material.forEach(m => m.needsUpdate = true);
+            else child.material.needsUpdate = true;
         });
     });
 
-    // =========================
-    // BONES / LINES VISIBILITY
-    // =========================
-
-    const showHelpers =
-        !isRender;
-
+    const showHelpers = !isRender;
     scene.traverse(obj => {
-
-        if (
-            obj.userData.isBoneHandle ||
-            obj.userData.isBoneGltf
-        ) {
-
-            obj.visible = showHelpers;
-        }
-
+        if (obj.userData.isBoneHandle || obj.userData.isBoneGltf) obj.visible = showHelpers;
     });
-
-    if (typeof boneLines !== "undefined") {
-
-        boneLines.forEach(line => {
-
-            line.visible = showHelpers;
-
-        });
-
-    }
+    if (typeof boneLines !== "undefined") boneLines.forEach(line => line.visible = showHelpers);
     reapplyNodeSystem();
 }
+
 restoreCubeFaceTextures();
 window.setViewportMode = setViewportMode;
 
@@ -12382,15 +12253,10 @@ presetUseTextureBtn.onclick = () => {
     );
 };
 function saveOriginalMaterials(obj) {
-    
     obj.traverse(child => {
-        
-        if (!child.isMesh) return;
-        
-        if (!child.userData.originalMaterial) {
-            
-            child.userData.originalMaterial = child.material;
-        }
+        if (!child.isMesh || child.userData.originalMaterial || !child.material) return;
+        child.userData.originalMaterial = Array.isArray(child.material)
+            ? child.material.map(mat => mat.clone()) : child.material.clone();
     });
 }
 
@@ -16921,6 +16787,190 @@ async function loadProjectRecord(record){
     scheduleProjectAutosave();
 }
 
+// Biblioteca local de modelos: independiente de los proyectos completos.
+const MODEL_DB_NAME = "ToasterModelLibrary";
+const MODEL_STORE_NAME = "models";
+let modelLibraryDBPromise = null;
+function openModelLibraryDB(){
+    if(modelLibraryDBPromise) return modelLibraryDBPromise;
+    modelLibraryDBPromise = new Promise((resolve,reject)=>{
+        const request = indexedDB.open(MODEL_DB_NAME,1);
+        request.onupgradeneeded = () => {
+            const db = request.result;
+            if(!db.objectStoreNames.contains(MODEL_STORE_NAME)) db.createObjectStore(MODEL_STORE_NAME,{keyPath:"id"});
+        };
+        request.onsuccess = ()=>resolve(request.result);
+        request.onerror = ()=>reject(request.error || new Error("No se pudo abrir la biblioteca."));
+    });
+    return modelLibraryDBPromise;
+}
+async function putModelLibraryRecord(record){
+    const db=await openModelLibraryDB();
+    return new Promise((resolve,reject)=>{
+        const tx=db.transaction(MODEL_STORE_NAME,"readwrite");
+        tx.objectStore(MODEL_STORE_NAME).put(record);
+        tx.oncomplete=resolve; tx.onerror=()=>reject(tx.error);
+    });
+}
+async function getModelLibraryRecords(){
+    const db=await openModelLibraryDB();
+    return new Promise((resolve,reject)=>{
+        const tx=db.transaction(MODEL_STORE_NAME,"readonly");
+        const req=tx.objectStore(MODEL_STORE_NAME).getAll();
+        req.onsuccess=()=>resolve((req.result||[]).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)));
+        req.onerror=()=>reject(req.error);
+    });
+}
+async function saveSelectedModelToLibrary(nameOverride=null){
+    const target=selected || (selectedObjects.length===1 ? selectedObjects[0] : null);
+    if(!target) throw new Error("Selecciona un modelo u objeto primero.");
+    let root=target;
+    while(root.parent && root.parent!==scene) root=root.parent;
+    const name=(nameOverride || document.getElementById("modelLibraryName")?.value || target.name || "Modelo").trim().slice(0,60);
+    // Serialize the real materials, not the temporary viewport preview material.
+    const liveMaterials=[];
+    root.traverse(node=>{
+        if(!node.isMesh) return;
+        liveMaterials.push([node,node.material]);
+        const original=node.userData?.originalMaterial;
+        if(original) node.material=Array.isArray(original)?original.map(m=>m.clone()):original.clone();
+    });
+    let json;
+    try{ json=serializeProjectRoot(root); }
+    finally{ liveMaterials.forEach(([node,material])=>node.material=material); }
+    const nodeData=serializeNodeSystem();
+    const modelNodeIndices=[];
+    if(nodeData){
+        nodeData.nodes.forEach((n,i)=>{if(n.objectUuid===target.uuid || n.objectUuid===root.uuid) modelNodeIndices.push(i);});
+        // Keep the complete connected node graph attached to this model.
+        let changed=true;
+        while(changed){
+            changed=false;
+            (nodeData.connections||[]).forEach(link=>{
+                if(modelNodeIndices.includes(link.from) && !modelNodeIndices.includes(link.to)){modelNodeIndices.push(link.to);changed=true;}
+                if(modelNodeIndices.includes(link.to) && !modelNodeIndices.includes(link.from)){modelNodeIndices.push(link.from);changed=true;}
+            });
+        }
+    }
+    const remap=new Map(modelNodeIndices.map((oldIndex,newIndex)=>[oldIndex,newIndex]));
+    const savedNodes=nodeData ? {...nodeData,
+        nodes:modelNodeIndices.sort((a,b)=>a-b).map(i=>nodeData.nodes[i]),
+        connections:(nodeData.connections||[]).filter(link=>remap.has(link.from)&&remap.has(link.to)).map(link=>({from:remap.get(link.from),to:remap.get(link.to)}))
+    } : null;
+    // Guardar controladores, vínculos y reglas pertenecientes a este modelo.
+    const modelUuids=new Set(); root.traverse(node=>modelUuids.add(node.uuid));
+    const savedRig=(typeof rigGroups!=="undefined"?rigGroups:[])
+        .filter(c=>c?.parent && modelUuids.has(c.uuid))
+        .map(c=>({uuid:c.uuid,name:c.userData.rigName||c.name,
+            targetUuids:(c.userData.rigTargetUuids||[]).filter(uuid=>modelUuids.has(uuid)),
+            drivers:(c.userData.rigDrivers||[]).map(d=>({...d})),
+            driverBase:c.userData.driverBase?JSON.parse(JSON.stringify(c.userData.driverBase)):null}));
+    const record={id:(crypto.randomUUID?crypto.randomUUID():"model-"+Date.now()),name,updatedAt:Date.now(),root:json,rootUuid:root.uuid,targetUuid:target.uuid,nodeSystem:savedNodes,rigDrivers:savedRig};
+    await putModelLibraryRecord(record);
+    await refreshModelLibraryList();
+    return record;
+}
+async function loadModelFromLibrary(id){
+    const records=await getModelLibraryRecords();
+    const record=records.find(item=>item.id===id);
+    if(!record) throw new Error("No se encontró el modelo.");
+    const root=new THREE.ObjectLoader().parse(record.root);
+    // UUID nuevos por instancia: permite añadir varias copias sin mezclar vínculos.
+    const uuidMap=new Map();
+    root.traverse(node=>{const oldUuid=node.uuid;const newUuid=THREE.MathUtils.generateUUID();uuidMap.set(oldUuid,newUuid);node.uuid=newUuid;});
+    scene.add(root);
+    const roots=[root];
+    restoreLoadedBoneHelpers(roots);
+    root.traverse(node=>{if(node.userData?.type && !objects.includes(node)) objects.push(node);});
+    if(!objects.includes(root)) objects.push(root);
+    const map=new Map(); root.traverse(node=>map.set(node.uuid,node));
+    // Restaurar los controladores sin borrar los que ya existen en la escena.
+    (record.rigDrivers||[]).forEach(saved=>{
+        const controller=map.get(uuidMap.get(saved.uuid)); if(!controller)return;
+        controller.userData.isRigGroupController=true; controller.userData.editorUI=false;
+        controller.userData.rigName=saved.name||controller.name;
+        controller.userData.rigTargetUuids=(saved.targetUuids||[]).map(id=>uuidMap.get(id)).filter(Boolean);
+        controller.userData.rigDrivers=(saved.drivers||[]).map(d=>({...d,targetUuid:d.targetUuid==="*"?"*":(uuidMap.get(d.targetUuid)||d.targetUuid)}));
+        controller.userData.driverBase=saved.driverBase||{position:controller.position.toArray(),rotation:[controller.rotation.x,controller.rotation.y,controller.rotation.z],scale:controller.scale.toArray()};
+        if(!rigGroups.includes(controller))rigGroups.push(controller);
+        rigRefreshDriverTargets(controller); rigApplyDrivers(controller);
+    });
+    rigRenderControllerSelect();rigRefreshDriverTargetSelect();rigRenderDriverList();rigRenderLinkedTargets();
+    if(record.nodeSystem?.nodes?.length){
+        const restored=[];
+        record.nodeSystem.nodes.forEach(item=>{
+            const obj=item.objectUuid?map.get(uuidMap.get(item.objectUuid)||item.objectUuid):null;
+            if(item.type==="Object" && obj){createObjectNode(obj,obj.name||record.name,item.x,item.y);restored.push(canvas.lastElementChild);}
+            else {createNode(item.type||"Object",item.x,item.y);restored.push(canvas.lastElementChild);}
+            const node=restored[restored.length-1];
+            (item.values||[]).forEach(saved=>{const el=saved.selector?.startsWith(".")?node.querySelector(saved.selector):null;if(!el)return;if(el.type==="checkbox"||el.type==="radio")el.checked=!!saved.checked;else el.value=saved.value;el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));});
+        });
+        (record.nodeSystem.connections||[]).forEach(link=>{const from=restored[link.from]?.querySelector(".output"),to=restored[link.to]?.querySelector(".input");if(from&&to)connections.push({from,to});});
+        update();drawConnections();
+    }
+    refreshOutliner();
+    setViewportMode(viewportMode||"texture");
+    scheduleProjectAutosave();
+    return root;
+}
+// Exporta el registro completo: escena serializada + huesos/controladores/nodos.
+function exportModelLibraryRecord(record){
+    const payload={format:"ToasterModel",version:1,exportedAt:Date.now(),model:record};
+    const blob=new Blob([JSON.stringify(payload)],{type:"application/json"});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a");
+    const safeName=(record.name||"modelo").replace(/[\\/:*?"<>|]+/g,"_").trim()||"modelo";
+    a.href=url; a.download=safeName+".toastermodel.json";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+async function importModelLibraryFile(file){
+    if(!file) return null;
+    let data;
+    try{data=JSON.parse(await file.text());}
+    catch(_){throw new Error("El archivo no contiene un JSON válido.");}
+    const record=data?.format==="ToasterModel"?data.model:data?.model||data;
+    if(!record || !record.root || typeof record.root!=="object")
+        throw new Error("El archivo no es un modelo válido de Toaster.");
+    // Verificar que Three.js pueda interpretar la escena antes de guardarla.
+    try{new THREE.ObjectLoader().parse(record.root);}
+    catch(_){throw new Error("No se pudo leer la escena del modelo. El archivo puede estar dañado o ser incompatible.");}
+    const imported={
+        id:(crypto.randomUUID?crypto.randomUUID():"model-"+Date.now()+"-"+Math.random().toString(16).slice(2)),
+        name:String(record.name||file.name.replace(/\.(toastermodel\.)?json$/i,"")||"Modelo importado").slice(0,60),
+        updatedAt:Date.now(),root:record.root,rootUuid:record.rootUuid||null,
+        targetUuid:record.targetUuid||record.rootUuid||null,
+        nodeSystem:record.nodeSystem||null,
+        rigDrivers:Array.isArray(record.rigDrivers)?record.rigDrivers:[]
+    };
+    await putModelLibraryRecord(imported);
+    return imported;
+}
+
+async function refreshModelLibraryList(){
+    const host=document.getElementById("savedModelsList"); if(!host) return;
+    host.innerHTML="";
+    try{
+        const records=await getModelLibraryRecords();
+        if(!records.length){host.innerHTML='<div class="projectListEmpty">Aún no hay modelos guardados.</div>';return;}
+        records.forEach(record=>{
+            const row=document.createElement("div"); row.className="projectSavedRow";
+            const info=document.createElement("div"); info.className="projectSavedInfo";
+            const title=document.createElement("strong"); title.textContent=record.name;
+            const date=document.createElement("small"); date.textContent=new Date(record.updatedAt).toLocaleString();
+            info.append(title,date);
+            const actions=document.createElement("div"); actions.className="projectSavedActions";
+            const load=document.createElement("button"); load.textContent="Añadir";
+            load.onclick=async()=>{try{await loadModelFromLibrary(record.id);modelLibraryStatus.textContent="Modelo añadido a la escena.";}catch(e){modelLibraryStatus.textContent=e.message;}};
+            const exportBtn=document.createElement("button"); exportBtn.textContent="Exportar";
+            exportBtn.onclick=()=>{try{exportModelLibraryRecord(record);modelLibraryStatus.textContent="Modelo exportado correctamente.";}catch(e){modelLibraryStatus.textContent=e.message||"No se pudo exportar.";}};
+            const del=document.createElement("button"); del.textContent="Eliminar"; del.className="projectDeleteBtn";
+            del.onclick=async()=>{if(!await toasterConfirm({title:"Eliminar modelo",message:"¿Eliminar «"+record.name+"» de la biblioteca?",confirmText:"Eliminar",danger:true}))return;const db=await openModelLibraryDB();await new Promise((res,rej)=>{const tx=db.transaction(MODEL_STORE_NAME,"readwrite");tx.objectStore(MODEL_STORE_NAME).delete(record.id);tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});refreshModelLibraryList();};
+            actions.append(load,exportBtn,del); row.append(info,actions); host.append(row);
+        });
+    }catch(e){host.innerHTML='<div class="projectListEmpty">No se pudo cargar la biblioteca.</div>';}
+}
+
 const projectManagerOverlay = document.getElementById("projectManagerOverlay");
 const projectManagerTitle = document.getElementById("projectManagerTitle");
 const projectSaveSection = document.getElementById("projectSaveSection");
@@ -16945,7 +16995,7 @@ window.openProjectManager = async function(mode="open"){
     projectManagerTitle.textContent = mode === "save" ? "Guardar proyecto" : "Abrir proyecto";
     projectNameInput.value = activeProjectName === "Proyecto sin título" ? "" : activeProjectName;
     if(mode === "open") await updateProjectList();
-    else setTimeout(()=>projectNameInput.focus(),50);
+    else { await refreshModelLibraryList(); setTimeout(()=>projectNameInput.focus(),50); }
 };
 
 
@@ -17133,6 +17183,40 @@ document.getElementById("closeProjectManagerBtn").addEventListener("click",close
 projectManagerOverlay.addEventListener("click",event=>{
     if(event.target === projectManagerOverlay) closeProjectManager();
 });
+const modelLibraryOverlay = document.getElementById("modelLibraryOverlay");
+const modelLibraryStatus = document.getElementById("modelLibraryStatus");
+document.getElementById("quickSaveModelBtn")?.addEventListener("click",async()=>{
+    const target=selected || (selectedObjects.length===1 ? selectedObjects[0] : null);
+    if(!target){alert("Selecciona un modelo primero.");return;}
+    const suggested=(target.name && target.name!=="Object3D")?target.name:"Mi modelo";
+    const name=window.prompt("Nombre para guardar el modelo:",suggested);
+    if(name===null)return;
+    try{
+        const saved=await saveSelectedModelToLibrary(name.trim());
+        modelLibraryStatus.textContent="Modelo «"+saved.name+"» guardado correctamente.";
+    }catch(error){alert(error.message||"No se pudo guardar el modelo.");}
+});
+document.getElementById("openMyModelsBtn")?.addEventListener("click",async()=>{
+    modelLibraryOverlay.style.display="flex";
+    modelLibraryStatus.textContent="";
+    await refreshModelLibraryList();
+});
+function closeModelLibrary(){modelLibraryOverlay.style.display="none";}
+document.getElementById("closeModelLibraryBtn")?.addEventListener("click",closeModelLibrary);
+const importModelFileInput=document.getElementById("importModelFileInput");
+document.getElementById("importModelFileBtn")?.addEventListener("click",()=>importModelFileInput?.click());
+importModelFileInput?.addEventListener("change",async()=>{
+    const file=importModelFileInput.files?.[0]; if(!file)return;
+    modelLibraryStatus.textContent="Importando modelo...";
+    try{
+        const imported=await importModelLibraryFile(file);
+        await refreshModelLibraryList();
+        modelLibraryStatus.textContent="Modelo «"+imported.name+"» importado correctamente. Ya puedes añadirlo a la escena.";
+    }catch(error){modelLibraryStatus.textContent=error.message||"No se pudo importar el modelo.";}
+    finally{importModelFileInput.value="";}
+});
+modelLibraryOverlay?.addEventListener("click",event=>{if(event.target===modelLibraryOverlay)closeModelLibrary();});
+
 document.getElementById("saveNamedProjectBtn").addEventListener("click",async()=>{
     try{
         const saved = await saveNamedProject(projectNameInput.value);
@@ -17184,6 +17268,19 @@ window.addEventListener("pagehide", () => {
 
 transform.addEventListener("objectChange",scheduleProjectAutosave);
 
+
+// Desactivar teclados personalizados y recuperar el teclado normal del dispositivo.
+// Se conservan los campos que ya estaban deshabilitados.
+try {
+    window.openKeyboard=function(){}; window.closeKeyboard=function(){};
+    window.openNumericKeyboard=function(){}; window.closeNumericKeyboard=function(){};
+    document.querySelectorAll("input, textarea").forEach(input=>{
+        input.removeAttribute("readonly");
+        if(input.getAttribute("inputmode")==="none") input.removeAttribute("inputmode");
+    });
+    document.getElementById("customKeyboard")?.remove();
+    document.getElementById("numericKeyboard")?.remove();
+} catch(error) { console.warn("No se pudieron desactivar los teclados personalizados:",error); }
 
 animate();
 
