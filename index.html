@@ -8227,7 +8227,7 @@ function createBlenderLightIcon(type) {
     helper.userData.lightKind = type;
 
     // El plano utiliza el icono PNG transparente del editor.
-    const texture = new THREE.TextureLoader().load("/archivos/Light.png");
+    const texture = new THREE.TextureLoader().load("archivos/Light.png");
     texture.colorSpace = THREE.SRGBColorSpace;
     const material = new THREE.MeshBasicMaterial({
         map: texture,
