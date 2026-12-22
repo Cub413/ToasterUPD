@@ -16304,6 +16304,11 @@ let autosaveTimer = null;
 let autosaveDebounceTimer = null;
 let autosaveBusy = false;
 let lastProjectSaveAt = 0;
+// Guardado incremental: solo serializa las raíces modificadas desde el último guardado.
+const autosaveDirtyRootUuids = new Set();
+let autosaveCachedRoots = new Map();
+let autosaveCacheLoaded = false;
+let autosaveSaveAgain = false;
 
 const AUTOSAVE_SETTINGS_KEY = "toaster1d_autosave_settings_v1";
 let autosaveEnabled = true;
@@ -16618,9 +16623,10 @@ function restoreSceneSettings(settings){
     if(settings.viewportMode && typeof setViewportMode === "function") setViewportMode(settings.viewportMode);
 }
 
-function buildProjectSnapshot(name,id){
+function buildProjectSnapshot(name,id,rootDataOverride=null){
     const collected = getProjectRootsAndLinks();
-    const rootData = collected.roots.map(root=>serializeProjectRoot(root));
+    // rootDataOverride contiene el último estado guardado más las raíces cambiadas.
+    const rootData = rootDataOverride || collected.roots.map(root=>serializeProjectRoot(root));
     const selectedId = selected && selected.uuid ? selected.uuid : null;
     return {
         id,
@@ -16727,27 +16733,82 @@ function updateAutosaveLabel(message){
     if(label) label.textContent = message;
 }
 
+function autosaveRootOf(object){
+    if(!object || object === scene) return null;
+    let root=object;
+    while(root.parent && root.parent !== scene) root=root.parent;
+    return root.parent === scene ? root : null;
+}
+
+function markAutosaveDirty(object=null){
+    const root=autosaveRootOf(object || (typeof transform !== "undefined" ? transform.object : null) || (typeof activeRigGroup !== "undefined" ? activeRigGroup : null) || selected);
+    if(root) autosaveDirtyRootUuids.add(root.uuid);
+    else if(typeof objects !== "undefined"){
+        // Acciones globales o cambios estructurales: marcar las raíces actuales.
+        getProjectRootsAndLinks().roots.forEach(item=>autosaveDirtyRootUuids.add(item.uuid));
+    }
+}
+
+async function ensureAutosaveRootCache(){
+    if(autosaveCacheLoaded) return;
+    const previous=await getProjectRecord(AUTOSAVE_PROJECT_ID);
+    autosaveCachedRoots=new Map((previous?.roots || []).filter(root=>root?.object?.uuid).map(root=>[root.object.uuid,root]));
+    autosaveCacheLoaded=true;
+    if(!previous){
+        getProjectRootsAndLinks().roots.forEach(root=>autosaveDirtyRootUuids.add(root.uuid));
+    }
+}
+
 async function performAutosave(force=false){
-    if((!autosaveEnabled && !force) || autosaveBusy || !scene || !objects) return;
-    autosaveBusy = true;
+    if((!autosaveEnabled && !force) || !scene || !objects) return;
+    if(autosaveBusy){ autosaveSaveAgain=true; return; }
+    autosaveBusy=true;
+    let dirtyIds=new Set();
     try{
         await projectSkyboxReadPromise;
-        const record = buildProjectSnapshot(activeProjectName,AUTOSAVE_PROJECT_ID);
+        await ensureAutosaveRootCache();
+        const collected=getProjectRootsAndLinks();
+        const currentById=new Map(collected.roots.map(root=>[root.uuid,root]));
+        dirtyIds=new Set(autosaveDirtyRootUuids);
+        // Nuevas raíces se agregan; las eliminadas se quitan sin serializar el resto.
+        for(const root of collected.roots){
+            if(!autosaveCachedRoots.has(root.uuid)) dirtyIds.add(root.uuid);
+        }
+        const nextRoots=new Map(autosaveCachedRoots);
+        for(const id of [...nextRoots.keys()]) if(!currentById.has(id)) nextRoots.delete(id);
+        for(const id of dirtyIds){
+            const root=currentById.get(id);
+            if(root) nextRoots.set(id,serializeProjectRoot(root));
+            else nextRoots.delete(id);
+        }
+        // Limpiar únicamente los UUID procesados; si hubo cambios durante el guardado,
+        // scheduleProjectAutosave habrá vuelto a marcarlos.
+        dirtyIds.forEach(id=>autosaveDirtyRootUuids.delete(id));
+        const orderedRoots=collected.roots.map(root=>nextRoots.get(root.uuid)).filter(Boolean);
+        const record=buildProjectSnapshot(activeProjectName,AUTOSAVE_PROJECT_ID,orderedRoots);
         await putProjectRecord(record);
-        lastProjectSaveAt = Date.now();
+        autosaveCachedRoots=nextRoots;
+        lastProjectSaveAt=Date.now();
         updateAutosaveLabel("Autoguardado · " + new Date(lastProjectSaveAt).toLocaleTimeString());
     }catch(error){
+        // No perder los cambios pendientes si IndexedDB falla.
+        dirtyIds.forEach(id=>autosaveDirtyRootUuids.add(id));
         console.warn("Autoguardado de proyecto fallido:",error);
         updateAutosaveLabel("No se pudo autoguardar");
     }finally{
-        autosaveBusy = false;
+        autosaveBusy=false;
+        if(autosaveSaveAgain){
+            autosaveSaveAgain=false;
+            if(autosaveEnabled) setTimeout(()=>performAutosave(),250);
+        }
     }
 }
 
 function scheduleProjectAutosave(){
     if(!autosaveEnabled) return;
+    markAutosaveDirty();
     if(autosaveDebounceTimer) clearTimeout(autosaveDebounceTimer);
-    autosaveDebounceTimer = setTimeout(()=>performAutosave(),1800);
+    autosaveDebounceTimer=setTimeout(()=>performAutosave(),1800);
 }
 
 function clearCurrentProjectObjects(){
@@ -16887,6 +16948,10 @@ async function loadProjectRecord(record){
     if(typeof setViewportMode === "function") setViewportMode(viewportMode || record.sceneSettings?.viewportMode || "solid");
     activeProjectId = record.id === AUTOSAVE_PROJECT_ID ? null : record.id;
     activeProjectName = record.name || "Proyecto sin título";
+    // El proyecto recién cargado pasa a ser la nueva base del autoguardado incremental.
+    autosaveCachedRoots=new Map((record.roots || []).filter(root=>root?.object?.uuid).map(root=>[root.object.uuid,root]));
+    autosaveCacheLoaded=true;
+    autosaveDirtyRootUuids.clear();
     if(typeof refreshOutliner === "function") refreshOutliner();
     if(record.selectedId && uuidMap.has(record.selectedId)) select(uuidMap.get(record.selectedId));
     else if(typeof updateTexturePanelVisibility === "function") updateTexturePanelVisibility(null);
