@@ -4026,6 +4026,10 @@ input, textarea, button, select{
         <div class="item2" onclick="window.open('https://cub413.github.io/Toaster-1d-web/')">
           <i class="fa-solid fa-globe"></i> Sitio web
         </div>
+        <div class="item2" id="checkAppUpdatesBtn" onclick="window.checkForAppUpdates()">
+          <i class="fa-solid fa-rotate"></i> Buscar actualizaciones
+        </div>
+        <div id="appUpdateStatus" role="status" aria-live="polite" style="padding:2px 5px;font-size:9px;color:#aaa;min-height:12px;"></div>
       </div>
 
     </div>
@@ -5793,6 +5797,65 @@ style="
 
 
 <script>
+/* Busca una versión nueva sin borrar los datos del usuario.
+   Limpia únicamente cachés HTTP administradas por Cache Storage / Service Worker.
+   localStorage, IndexedDB y los proyectos guardados no se eliminan. */
+window.checkForAppUpdates = async function () {
+  const button = document.getElementById("checkAppUpdatesBtn");
+  const status = document.getElementById("appUpdateStatus");
+  const setStatus = (message) => { if (status) status.textContent = message; };
+
+  if (button) {
+    button.style.pointerEvents = "none";
+    button.style.opacity = "0.6";
+  }
+  setStatus("Buscando actualizaciones...");
+
+  try {
+    // Un WebView que carga un HTML empaquetado dentro del APK no puede
+    // descargar una nueva versión nativa desde JavaScript.
+    if (location.protocol !== "https:" && location.protocol !== "http:") {
+      setStatus("El contenido está instalado dentro de la app. Actualiza la app desde su instalador o tienda.");
+      if (button) { button.style.pointerEvents = "auto"; button.style.opacity = "1"; }
+      return;
+    }
+
+    // Solicita primero al navegador que compruebe si sw.js cambió.
+    if ("serviceWorker" in navigator) {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(registrations.map(reg => reg.update().catch(() => null)));
+      // Se desregistra el worker antiguo para que la siguiente navegación
+      // no vuelva a servir los archivos viejos desde su caché.
+      await Promise.all(registrations.map(reg => reg.unregister().catch(() => false)));
+    }
+
+    // Borra solo Cache Storage. No toca localStorage, IndexedDB ni archivos
+    // de proyectos guardados por la aplicación.
+    if ("caches" in window) {
+      const cacheNames = await caches.keys();
+      await Promise.all(cacheNames.map(name => caches.delete(name).catch(() => false)));
+    }
+
+    setStatus("Caché de la app actualizada. Recargando...");
+    sessionStorage.setItem("toaster_update_check", "1");
+    const refreshUrl = new URL(location.href);
+    refreshUrl.searchParams.set("__app_refresh", String(Date.now()));
+    location.replace(refreshUrl.toString());
+  } catch (error) {
+    console.error("No se pudo buscar actualizaciones:", error);
+    setStatus("No se pudo comprobar. Revisa tu conexión e inténtalo otra vez.");
+    if (button) { button.style.pointerEvents = "auto"; button.style.opacity = "1"; }
+  }
+};
+
+window.addEventListener("load", () => {
+  if (sessionStorage.getItem("toaster_update_check") === "1") {
+    sessionStorage.removeItem("toaster_update_check");
+    const status = document.getElementById("appUpdateStatus");
+    if (status) status.textContent = "Comprobación completada.";
+  }
+});
+
 /* Cache offline: instala el Service Worker y toma el control tras la primera carga. */
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", async () => {
@@ -10424,12 +10487,19 @@ function setViewportMode(mode) {
             if (!child.isMesh) return;
             // Keep a permanent, independent copy of the real material. Never use
             // the temporary wireframe/solid material as the source for a later mode.
-            if (!child.userData.originalMaterial) {
+            const cached = child.userData.originalMaterial;
+            const cachedIsValid = Array.isArray(cached)
+                ? cached.length > 0 && cached.every(mat => mat?.isMaterial && typeof mat.clone === "function")
+                : cached?.isMaterial && typeof cached.clone === "function";
+            if (!cachedIsValid) {
                 const current = child.material;
+                if (!current) return;
                 child.userData.originalMaterial = Array.isArray(current)
-                    ? current.map(m => m.clone()) : current.clone();
+                    ? current.filter(mat => mat?.isMaterial && typeof mat.clone === "function").map(mat => mat.clone())
+                    : (current.isMaterial && typeof current.clone === "function" ? current.clone() : null);
             }
             const original = child.userData.originalMaterial;
+            if (!original || (Array.isArray(original) && !original.length)) return;
             const originals = Array.isArray(original) ? original : [original];
             if (isWire) {
                 child.material = originals.map(() => new THREE.MeshBasicMaterial({color:0xffffff, wireframe:true}));
@@ -16784,6 +16854,9 @@ function cleanProjectUserData(value,seen=new WeakSet()){
     }
     const result = {};
     for(const [key,item] of Object.entries(value)){
+        // Runtime-only material cache: it must never enter project/history JSON.
+        // The real material is serialized through node.material instead.
+        if(key === "originalMaterial") continue;
         // Object references are stored separately and reconnected after loading.
         if(["light","lightTarget","camera","dir","parts"].includes(key)) continue;
         const cleaned = cleanProjectUserData(item,seen);
@@ -16795,9 +16868,21 @@ function cleanProjectUserData(value,seen=new WeakSet()){
 
 function serializeProjectRoot(root){
     const originals = [];
+    const liveMaterials = [];
     const removedRigVisuals = [];
     root.traverse(node=>{
         originals.push([node,node.userData]);
+        // Save the actual material, not the temporary solid/wireframe preview.
+        if(node.isMesh && node.userData?.originalMaterial){
+            const cached = node.userData.originalMaterial;
+            const valid = Array.isArray(cached)
+                ? cached.length > 0 && cached.every(mat=>mat?.isMaterial && typeof mat.clone === "function")
+                : cached?.isMaterial && typeof cached.clone === "function";
+            if(valid){
+                liveMaterials.push([node,node.material]);
+                node.material = Array.isArray(cached) ? cached.map(mat=>mat.clone()) : cached.clone();
+            }
+        }
         node.userData = cleanProjectUserData(node.userData || {});
     });
 
@@ -16845,6 +16930,7 @@ function serializeProjectRoot(root){
             }
         });
         originals.forEach(([node,data])=>{ node.userData = data; });
+        liveMaterials.forEach(([node,material])=>{ node.material = material; });
     }
 }
 
