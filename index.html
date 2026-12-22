@@ -3667,7 +3667,7 @@ input, textarea, button, select{
         <img src="archivos/toastertext.png">
       </div>
 
-<div class="version2" id="appVersion">v 1.03.00</div>
+<div class="version2" id="appVersion">v 1.06.00</div>
 
 <div id="updateModal" class="updateModal hidden">
     <div class="updateBox">
@@ -5633,7 +5633,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
-import { Water } from "https://cdn.jsdelivr.net/npm/three@0.160/examples/jsm/objects/Water.js";
+import { Water } from "three/addons/objects/Water.js";
 
 /* SCENE */
 const scene = new THREE.Scene();
@@ -11696,6 +11696,7 @@ document.getElementById("renderVideoBtn").onclick = async () => {
         // Preparar la escena una sola vez. Cada imagen se captura manualmente
         // después de aplicar su frame, sin depender del ritmo del preview.
         setViewportMode("render");
+        waterFrameRenderActive = true;
 
         // 0 = captura manual. No se graba continuamente el canvas.
         stream = renderer.domElement.captureStream(0);
@@ -11737,6 +11738,9 @@ document.getElementById("renderVideoBtn").onclick = async () => {
             // El tiempo que tarde el dispositivo en dibujar no cambia la pose.
             currentFrame = frame;
             updateTimelineFrame();
+            // Advance water from the exact timeline frame, independently of
+            // device speed or requestAnimationFrame timing.
+            updateWaterForFrame(frame, renderFps);
 
             // Dar al navegador la oportunidad de terminar el dibujo y después
             // solicitar exactamente una captura del canvas ya renderizado.
@@ -11797,6 +11801,7 @@ document.getElementById("renderVideoBtn").onclick = async () => {
             try { recorder.stop(); } catch (_) {}
         }
         if (stream) stream.getTracks().forEach(track => track.stop());
+        waterFrameRenderActive = false;
 
         currentFrame = previousFrame;
         if (typeof setViewportMode === "function" && previousViewportMode) {
@@ -13427,60 +13432,40 @@ function createRealisticWater(){
 
     return water;
 }
-const waterClock =
-new THREE.Clock();
-function updateWater() {
-    if(viewportMode !== "render"){
-        return;
+const waterClock = new THREE.Clock();
+// During video export the water is driven by the timeline frame, not wall-clock
+// time. This makes every captured frame deterministic even on slower devices.
+let waterFrameRenderActive = false;
+function applyWaterUniforms(obj) {
+    const uniforms = obj.material?.uniforms;
+    if (!uniforms) return;
+    const s = obj.userData.settings || {};
+    if (uniforms.distortionScale) {
+        uniforms.distortionScale.value = Number(s.waveStrength ?? s.reflection ?? 4);
     }
-    const delta =
-        waterClock.getDelta();
-    
+    if (uniforms.alpha) uniforms.alpha.value = Number(s.transparency ?? 0.8);
+    if (uniforms.waterColor) uniforms.waterColor.value.set(s.color || "#1e90ff");
+    if (uniforms.size) uniforms.size.value = Number(s.textureScale ?? 1);
+}
+function updateWaterForFrame(frame, fps) {
     scene.traverse(obj => {
-        
-        if (
-            !obj.userData.isWater
-        ) return;
-        
-        const uniforms =
-            obj.material?.uniforms;
-        
-        if (
-            !uniforms ||
-            !uniforms.time
-        ) return;
-        
-        const s =
-            obj.userData.settings;
-        
-        uniforms.time.value +=
-            delta * s.waveSpeed;
-        
-        if (uniforms.distortionScale) {
-            
-            uniforms.distortionScale.value =
-                s.reflection;
-        }
-        
-        if (uniforms.alpha) {
-            
-            uniforms.alpha.value =
-                s.transparency;
-        }
-        
-        if (uniforms.waterColor) {
-            
-            uniforms.waterColor.value.set(
-                s.color
-            );
-        }
-        
-        if (uniforms.size) {
-            
-            uniforms.size.value =
-                s.textureScale;
-        }
-        
+        if (!obj.userData?.isWater) return;
+        const uniforms = obj.material?.uniforms;
+        if (!uniforms?.time) return;
+        const speed = Number(obj.userData.settings?.waveSpeed ?? 1);
+        uniforms.time.value = (frame / Math.max(1, fps)) * speed;
+        applyWaterUniforms(obj);
+    });
+}
+function updateWater() {
+    if (viewportMode !== "render" || waterFrameRenderActive) return;
+    const delta = waterClock.getDelta();
+    scene.traverse(obj => {
+        if (!obj.userData?.isWater) return;
+        const uniforms = obj.material?.uniforms;
+        if (!uniforms?.time) return;
+        uniforms.time.value += delta * Number(obj.userData.settings?.waveSpeed ?? 1);
+        applyWaterUniforms(obj);
     });
 }
 function updateWaterPanel(){
