@@ -8193,152 +8193,147 @@ const centerSphere = new THREE.Mesh(
 
 gizmoGroup.add(centerSphere);
 let sprites = [];
-window.createLight = function(type) {
-    
-    if (!lightIconModel) return;
-    
-    let light = null;
-    
-    // 1. CREAR LUZ
+
+// Indicadores de luz inspirados en Blender.
+// Son guías del editor: la iluminación real la generan las luces Three.js.
+function makeLightLine(points, color = 0xffffff, opacity = 0.9) {
+    const geometry = new THREE.BufferGeometry().setFromPoints(
+        points.map(p => new THREE.Vector3(...p))
+    );
+    const material = new THREE.LineBasicMaterial({
+        color, transparent: true, opacity, depthTest: false
+    });
+    const line = new THREE.Line(geometry, material);
+    line.userData.editorUI = true;
+    line.renderOrder = 1000;
+    return line;
+}
+
+function makeLightRing(radius, color = 0xffffff, segments = 48) {
+    const points = [];
+    for (let i = 0; i <= segments; i++) {
+        const a = i / segments * Math.PI * 2;
+        points.push([Math.cos(a) * radius, Math.sin(a) * radius, 0]);
+    }
+    return makeLightLine(points, color);
+}
+
+function createBlenderLightIcon(type) {
+    const helper = new THREE.Group();
+    helper.name = "LightIcon_" + type;
+    helper.userData.editorUI = true;
+    helper.userData.isLightIcon = true;
+    helper.userData.type = "light";
+    helper.userData.lightKind = type;
+
+    // El plano utiliza el icono PNG transparente del editor.
+    const texture = new THREE.TextureLoader().load("/archivos/light_icon.png");
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const material = new THREE.MeshBasicMaterial({
+        map: texture,
+        transparent: true,
+        alphaTest: 0.04,
+        depthTest: false,
+        depthWrite: false,
+        side: THREE.DoubleSide
+    });
+    const iconPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.1, 1.1),
+        material
+    );
+    iconPlane.name = "LightBillboard";
+    iconPlane.userData.editorUI = true;
+    iconPlane.userData.isLightIcon = true;
+    iconPlane.userData.lightBillboard = true;
+    iconPlane.renderOrder = 1001;
+    helper.add(iconPlane);
+    helper.userData.iconPlane = iconPlane;
+
+    // Sun y Spot necesitan una varilla que siga la orientación real.
+    // Point emite en todas las direcciones y por eso no lleva varilla.
+    if (type === "directional" || type === "spot") {
+        const rodLength = 2.5; // Longitud de la varilla
+        const rodMaterial = new THREE.MeshBasicMaterial({
+            color: 0x000000,
+            depthTest: false,
+            depthWrite: false
+        });
+
+        const rod = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.012, 0.012, rodLength, 8),
+            rodMaterial
+        );
+        rod.name = "LightDirectionRod";
+        rod.position.set(0, -rodLength / 2, 0);
+        rod.renderOrder = 1000;
+        rod.userData.editorUI = true;
+        helper.add(rod);
+
+        // Punta cónica orientada hacia el extremo de la dirección (-Y).
+        const arrowHeadLength = 0.4;
+        const arrowHead = new THREE.Mesh(
+            new THREE.ConeGeometry(0.10, arrowHeadLength, 12),
+            rodMaterial
+        );
+        arrowHead.name = "LightDirectionArrowHead";
+        arrowHead.rotation.z = Math.PI;
+        arrowHead.position.set(0, -rodLength - arrowHeadLength / 2, 0);
+        arrowHead.renderOrder = 1001;
+        arrowHead.userData.editorUI = true;
+        helper.add(arrowHead);
+    }
+
+    helper.traverse(obj => {
+        obj.userData.editorUI = true;
+        obj.userData.isLightIcon = true;
+    });
+    return helper;
+}
+
+function createLight(type) {
+    let light;
+
     if (type === "point") {
         light = new THREE.PointLight(0xffffff, 2, 20);
-        light.castShadow = true;
-        light.userData.type = "light";
-    }
-    
-    if (type === "directional") {
+    } else if (type === "directional") {
         light = new THREE.DirectionalLight(0xffffff, 2);
-        light.castShadow = true;
-        light.userData.type = "light";
-    }
-    
-    if (type === "spot") {
+    } else if (type === "spot") {
         light = new THREE.SpotLight(0xffffff, 2, 30, Math.PI / 6);
-        light.castShadow = true;
-        light.userData.type = "light";
-    }
-    
-    if (!light) {
-        console.warn("Tipo inválido");
+    } else {
+        console.warn("Tipo de luz inválido:", type);
         return;
     }
-    
-    // 2. CREAR ICONO (AQUÍ recién existe)
-    const icon = lightIconModel.clone();
-    
-    icon.traverse((obj) => {
 
-    if (obj.isMesh) {
+    light.castShadow = true;
+    light.userData.type = "light";
 
-        obj.castShadow = false;
-        obj.receiveShadow = false;
-    }
-});
-if (viewportMode === "render") {
-
-    icon.visible = false;
-}
+    const icon = createBlenderLightIcon(type);
     icon.position.copy(spawn.position);
+    icon.name = type === "point" ? "Point" :
+                type === "directional" ? "Sun" : "Spot";
+    if (viewportMode === "render") icon.visible = false;
+
+    const target = new THREE.Object3D();
+    target.position.copy(icon.position);
+    target.position.y -= 1;
+    scene.add(target);
+
+    light.position.copy(icon.position);
+    light.target = target;
+    scene.add(light);
     scene.add(icon);
     markEditorUI(icon);
-    
-    // 3. TARGET
-    const target = new THREE.Object3D();
-    scene.add(target);
-    
-    light.target = target;
-    
-    // 4. CONEXIÓN
+
     icon.userData.light = light;
     icon.userData.lightTarget = target;
-    
-    light.position.copy(icon.position);
-    scene.add(light);
-    
-    // 5. LISTAS
+    icon.userData.lightKind = type;
+
     lights.push(icon);
     objects.push(icon);
-    icon.userData.editorUI = true;
     select(icon);
-};
-function createLight(type){
-
-    const sprite = new THREE.Mesh(
-        new THREE.PlaneGeometry(1,1),
-        new THREE.MeshBasicMaterial({
-            map: lightTexture,
-            transparent:true,
-            depthTest:false
-        })
-    );
-
-    sprite.position.copy(spawn.position);
-
-    let light;
-    let helper = null;
-
-    if(type === "point"){
-
-        light = new THREE.PointLight(0xffffff, 2, 20);
-        light.position.copy(sprite.position);
-    }
-
-    if(type === "directional"){
-scene.add(light.target);
-
-        light = new THREE.DirectionalLight(0xffffff, 2);
-        light.position.copy(sprite.position);
-
-        helper = new THREE.Object3D();
-light.castShadow = true;
-
-light.shadow.mapSize.width = 2048;
-light.shadow.mapSize.height = 2048;
-
-light.shadow.camera.near = 0.5;
-light.shadow.camera.far = 50;
-
-light.shadow.camera.left = -10;
-light.shadow.camera.right = 10;
-light.shadow.camera.top = 10;
-light.shadow.camera.bottom = -10;
-
-        const arrow = new THREE.Mesh(
-            new THREE.ConeGeometry(0.1,0.3,8),
-            new THREE.MeshBasicMaterial({color:0xffffff})
-        );
-
-        const stick = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.03,0.03,1),
-            new THREE.MeshBasicMaterial({color:0xffffff})
-        );
-
-        arrow.position.y = 0.6;
-        stick.position.y = 0.2;
-
-        helper.add(stick);
-        helper.add(arrow);
-        sprite.add(helper);
-    }
-
-    if(type === "spot"){
-
-        light = new THREE.SpotLight(0xffffff, 2, 30, Math.PI/6);
-        light.position.copy(sprite.position);
-    }
-
-    sprite.userData.light = light;
-sprite.userData.dir = new THREE.Object3D();
-scene.add(sprite.userData.dir);
-
-    scene.add(light);
-    scene.add(sprite);
-
-    lights.push(sprite);
-    objects.push(sprite);
-
-    select(sprite);
+    refreshOutliner();
 }
+window.createLight = createLight;
 
 /* PANEL TOGGLE */
 document.getElementById("togglePanel").onclick = () => {
@@ -16300,6 +16295,35 @@ scene.traverse(obj => {
             camera.quaternion
         );
     }
+});
+
+// Solo el plano del icono mira a la cámara; la varilla conserva
+// la orientación del objeto y sigue indicando la dirección de la luz.
+lights.forEach(lightObject => {
+    // Al cargar un proyecto, las referencias Object3D guardadas dentro de
+    // userData no se serializan. Recuperamos el plano por su nombre para que
+    // el icono vuelva a mirar a la cámara.
+    let iconPlane = lightObject.userData?.iconPlane;
+
+    if (!iconPlane || !iconPlane.parent) {
+        iconPlane = lightObject.getObjectByName("LightBillboard");
+        if (iconPlane) {
+            lightObject.userData.iconPlane = iconPlane;
+            iconPlane.userData.editorUI = true;
+            iconPlane.userData.isLightIcon = true;
+            iconPlane.userData.lightBillboard = true;
+        }
+    }
+
+    if (!iconPlane || !iconPlane.parent) return;
+
+    const parentWorldQuaternion = new THREE.Quaternion();
+    lightObject.getWorldQuaternion(parentWorldQuaternion);
+
+    // Convertimos la orientación de la cámara al espacio local del icono.
+    iconPlane.quaternion.copy(parentWorldQuaternion.invert());
+    iconPlane.quaternion.multiply(camera.quaternion);
+    iconPlane.updateMatrix();
 });
     /* ACTUALIZAR GIZMO */
 
