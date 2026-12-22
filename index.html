@@ -3649,7 +3649,174 @@ input, textarea, button, select{
 .editorHistoryBtn:disabled{opacity:.3;cursor:default;}
 .editorHistoryBtn:not(:disabled):active{background:#444;transform:scale(.95);}
 
-</style>
+
+/* ===== OUTLINER: nombres legibles y filas más cómodas ===== */
+#objectsPanelWrapper {
+    height: clamp(280px, 42vh, 430px);
+    min-height: 240px;
+    max-height: 430px;
+}
+#objectsTitle {
+    padding: 9px 10px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: .2px;
+}
+#outliner {
+    padding: 8px;
+    gap: 5px;
+    scrollbar-width: thin;
+    scrollbar-color: #555 transparent;
+}
+#outliner::-webkit-scrollbar {
+    display: block;
+    width: 5px;
+}
+#outliner::-webkit-scrollbar-thumb {
+    background: #555;
+    border-radius: 8px;
+}
+#outliner .item {
+    min-height: 38px;
+    padding: 6px 5px;
+    gap: 3px;
+    font-size: 13px;
+    border: 1px solid #383838;
+    border-radius: 7px;
+}
+#outliner .left {
+    gap: 4px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+#outliner .name {
+    display: -webkit-box;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.2;
+    max-height: 2.4em;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    text-overflow: ellipsis;
+    font-size: 13px;
+    font-weight: 500;
+}
+#outliner .item button {
+    flex: 0 0 23px;
+    width: 23px;
+    min-width: 23px;
+    height: 27px;
+    padding: 3px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 5px;
+}
+#outliner .item button i {
+    font-size: 12px;
+}
+#outliner .item.active {
+    background: #263b55;
+    border-color: #4b8bd8;
+}
+#outliner .item:active {
+    background: #353535;
+}
+@media (max-width: 600px) {
+    #objectsPanelWrapper {
+        height: clamp(260px, 38vh, 390px);
+        min-height: 230px;
+    }
+    #outliner .item {
+        min-height: 40px;
+    }
+    #outliner .name {
+        font-size: 13px;
+    }
+}
+
+
+#outliner .item.outliner-bone {
+    background: rgba(151, 116, 65, .13);
+    border-left: 2px solid #b58a4b;
+}
+#outliner .item.outliner-bone .name {
+    color: #e6c58e;
+    font-weight: 500;
+}
+#outliner .item .left { overflow: hidden; }
+
+
+/* ===== OUTLINER V3: priorizar los nombres dentro de grupos ===== */
+#outliner .item {
+    min-width: 0;
+    width: 100%;
+    padding: 6px 4px;
+    gap: 2px;
+}
+#outliner .left {
+    flex: 1 1 0%;
+    min-width: 0;
+    width: 0;
+    gap: 3px;
+    overflow: hidden;
+}
+#outliner .left > button {
+    flex: 0 0 18px;
+    width: 18px;
+    min-width: 18px;
+    height: 23px;
+    padding: 1px;
+}
+#outliner .name {
+    flex: 1 1 0%;
+    width: 0;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    line-height: 1.25;
+    max-height: 2.5em;
+    font-size: 13px;
+}
+#outliner .item > button {
+    flex: 0 0 19px;
+    width: 19px;
+    min-width: 19px;
+    height: 24px;
+    padding: 1px;
+}
+#outliner .item > button i {
+    font-size: 11px;
+}
+/* Los botones secundarios no compiten con el nombre por espacio. */
+#outliner .item > button:nth-child(2) {
+    display: none;
+}
+#outliner .item:hover > button:nth-child(2),
+#outliner .item:focus-within > button:nth-child(2) {
+    display: inline-flex;
+}
+@media (hover: none) {
+    #outliner .item > button:nth-child(2) {
+        display: none !important;
+    }
+}
+#outliner .item .left > span:first-child {
+    flex-shrink: 0;
+}
+
+
+/* Selección visual de una parte interna del modelo */
+#outliner .item.active-part {
+    background: #254b3b;
+    border-color: #45b982;
+}
+\n</style>
 </head>
 
 <body>
@@ -3667,7 +3834,7 @@ input, textarea, button, select{
         <img src="archivos/toastertext.png">
       </div>
 
-<div class="version2" id="appVersion">v 1.07.01</div>
+<div class="version2" id="appVersion">v 1.07.02</div>
 
 <div id="updateModal" class="updateModal hidden">
     <div class="updateBox">
@@ -4913,6 +5080,7 @@ Scale -
     Look Constraint
 
 </button>
+<button id="openMotionConstraintBtn" class="menuBtn" type="button">Condición de movimiento</button>
    <button id="openRigController" class="menuBtn" type="button">＋ Controlador</button>
             <button id="openRigControlled" class="menuBtn" type="button">↳ Controlado</button>
      
@@ -6702,6 +6870,7 @@ const selectionBox =
     document.getElementById("selectionBox");
 
 let selectedObjects = [];
+let selectedModelRoot = null; // raíz GLTF activa al seleccionar partes internas
 const materialPanel = document.getElementById("materialPanel");
 const texturePanel = document.getElementById("texturePanel");
 
@@ -7188,6 +7357,9 @@ function clear() {
 }
 }
     selected = null;
+    selectedModelRoot = null;
+    selectedObjects = [];
+    selectedInUI = null;
     transform.detach();
     updateTexturePanelVisibility(null);
 }
@@ -7401,6 +7573,36 @@ renderer.domElement.addEventListener("pointerup", (e) => {
         });
     
     // =========================
+    // SELECCIÓN DIRECTA DE LA FORMA LÍMITE
+    // =========================
+    const motionShapeHit = validHits.find(h => {
+        let node = h.object;
+        while (node) {
+            if (node.userData?.isMotionLimitVisual) return true;
+            node = node.parent;
+        }
+        return false;
+    });
+    if (motionShapeHit) {
+        let group = motionShapeHit.object;
+        while (group && !group.userData?.isMotionLimitVisual) group = group.parent;
+        const owner = group && (objects.find(o => o.uuid === group.userData.motionOwner) || scene.getObjectByProperty("uuid", group.userData.motionOwner));
+        if (owner && group) {
+            clearMultiSelection();
+            activeMotionShapeOwner = owner;
+            selected = owner;
+            selectedInUI = owner;
+            transform.attach(group);
+            transform.space = "world";
+            updateSelectionOutline();
+            updateWaterPanel();
+            updateTexturePanelVisibility(owner);
+            renderMotionConstraints();
+            return;
+        }
+    }
+
+    // =========================
     // PRIMER HIT VÁLIDO
     // =========================
     
@@ -7490,17 +7692,30 @@ renderer.domElement.addEventListener("pointerup", (e) => {
             getRootObject(
                 firstHit.object
             );
-        
+
         if (root) {
-            
+
             clearMultiSelection();
-            
-            selectedObjects = [root];
-            
+
+            // Primer clic: seleccionar el modelo completo.
+            // Con el modelo ya seleccionado, un clic sobre una malla
+            // interna permite seleccionar solamente esa parte.
+            const clickedPart = firstHit.object;
+            const selectingPart =
+                (selected === root || selectedModelRoot === root) &&
+                clickedPart !== root &&
+                (clickedPart.isMesh || clickedPart.isSkinnedMesh);
+
+            const targetToSelect =
+                selectingPart ? clickedPart : root;
+
+            selectedObjects = [targetToSelect];
+            selectedModelRoot = root;
+
             updateSelectionGroup();
-            
-            select(root);
-            
+
+            select(targetToSelect);
+
         }
         
     }
@@ -7563,7 +7778,7 @@ document.getElementById("gltfInputHidden").addEventListener("change", (e) => {
         // CONFIG GLTF ROOT
         model.userData.type = "mesh";
         model.userData.isGLTFRoot = true;
-        model.userData.expanded = false;
+        model.userData.expanded = true;
         model.userData.parts = [];
         model.userData.boneSize = 0.02;
         scene.add(model);
@@ -7573,6 +7788,7 @@ const helperRoot =
 
 helperRoot.name =
     "BoneHelpers";
+helperRoot.userData.isOutlinerHidden = true;
 
 model.add(helperRoot);
 
@@ -7710,6 +7926,13 @@ helper.userData.baseScale =
         let firstMesh = null;
         
         model.traverse((child) => {
+
+            if (child !== model) {
+                child.userData.gltfRootUUID = model.uuid;
+                child.userData.gltfRoot = true;
+                // Expand imported hierarchy so nested mesh and bone names are immediately discoverable.
+                child.userData.expanded = true;
+            }
             
             if (child.isMesh) {
                 
@@ -8681,6 +8904,9 @@ function renderOutlinerItem(
         selectedObjects.includes(obj)
     ){
         item.classList.add("active");
+        if (obj === selectedInUI && obj !== getRootObject(obj)) {
+            item.classList.add("active-part");
+        }
     }
 
     // Verde
@@ -8706,7 +8932,9 @@ function renderOutlinerItem(
         document.createElement("div");
 
     left.className = "left";
-    left.style.paddingLeft = "4px";
+    // Indentación compacta: la jerarquía se conserva sin quitarle
+    // demasiado ancho al nombre del objeto.
+    left.style.paddingLeft = Math.min(depth * 5, 15) + "px";
 
     if(depth > 0){
 
@@ -8715,7 +8943,9 @@ function renderOutlinerItem(
 
         tree.textContent = "└";
         tree.style.opacity = "0.4";
-        tree.style.width = "10px";
+        tree.style.width = "5px";
+        tree.style.flex = "0 0 5px";
+        tree.style.fontSize = "10px";
 
         left.appendChild(tree);
     }
@@ -8725,7 +8955,9 @@ function renderOutlinerItem(
 
         return (
             !c.userData.isBoneHelper &&
-            c.type !== "Bone" &&
+            !c.userData.isBoneGltf &&
+            !c.userData.isOutlinerHidden &&
+            c.name !== "BoneHelpers" &&
             c !== transform &&
             c.type !== "TransformControls" &&
             c.type !== "TransformControlsPlane" &&
@@ -8792,6 +9024,7 @@ function renderOutlinerItem(
         ? `<i class="fa-solid fa-eye"></i>`
         : `<i class="fa-solid fa-eye-slash"></i>`;
 
+    eye.title = obj.visible ? "Ocultar este elemento" : "Mostrar este elemento";
     eye.onclick = e=>{
 
         e.stopPropagation();
@@ -8807,10 +9040,24 @@ function renderOutlinerItem(
 
     name.className = "name";
 
+    const isBoneRow = obj.type === "Bone" || obj.isBone;
+    const fallbackName = isBoneRow
+        ? "Hueso"
+        : (obj.isGroup ? "Grupo" : (obj.isMesh ? "Malla" : obj.type || "Objeto"));
+
     name.textContent =
         obj === spawn
         ? "SPAWN"
-        : (obj.name || "Objeto");
+        : (obj.name && obj.name.trim() ? obj.name : fallbackName);
+
+    if (isBoneRow) {
+        item.classList.add("outliner-bone");
+        name.textContent = "🦴 " + name.textContent;
+    }
+
+    // Nombre completo disponible aunque visualmente se limite a dos líneas.
+    name.title = name.textContent;
+    item.title = name.textContent;
 
     left.appendChild(eye);
     left.appendChild(name);
@@ -8833,6 +9080,7 @@ function renderOutlinerItem(
     dots.innerHTML =
         `<i class="fa-solid fa-ellipsis-vertical"></i>`;
 
+    dots.title = "Acciones de este elemento";
     dots.onclick = e=>{
 
         e.stopPropagation();
@@ -8898,7 +9146,13 @@ if (obj.parent && obj.parent !== scene && obj !== spawn) {
 
 item.appendChild(dots);
 
-    item.onclick = ()=>{
+    item.onclick = (e)=>{
+        e.stopPropagation();
+
+        const root = getRootObject(obj);
+        selectedObjects = [obj];
+        selectedModelRoot = root || null;
+        updateSelectionGroup();
         select(obj);
     };
 
@@ -9015,11 +9269,22 @@ document.getElementById("deleteBtn").onclick = () => {
     if (!target || target === spawn) return;
     
     const deletedObject = target;
+    // Motion boundaries live directly under the scene, so explicitly remove the
+    // detached helper when its owning object is deleted.
+    if (typeof removeMotionVisual === "function") removeMotionVisual(deletedObject);
     
     // deseleccionar si estaba seleccionado
     if (selected === deletedObject) {
         transform.detach();
         selected = null;
+        selectedInUI = null;
+        selectedObjects = [];
+    }
+    if (selectedModelRoot &&
+        (deletedObject === selectedModelRoot ||
+         (selectedModelRoot !== deletedObject &&
+          (() => { let p = selectedModelRoot; while (p) { if (p === deletedObject) return true; p = p.parent; } return false; })()))) {
+        selectedModelRoot = null;
     }
     
     /* LIMPIAR LOOK TARGETS */
@@ -10154,7 +10419,9 @@ function setViewportMode(mode) {
     objects.forEach(obj => {
         if (obj.userData.editorUI || obj.userData.type === "light") obj.visible = !isRender;
         obj.traverse(child => {
-            if (!child.isMesh || child.userData.isWater) return;
+            // Los límites de movimiento conservan sus materiales propios en todos los viewports.
+            if (child.userData?.isMotionLimitVisual || child.userData?.isWater) return;
+            if (!child.isMesh) return;
             // Keep a permanent, independent copy of the real material. Never use
             // the temporary wireframe/solid material as the source for a later mode.
             if (!child.userData.originalMaterial) {
@@ -10194,7 +10461,7 @@ function setViewportMode(mode) {
 
     const showHelpers = !isRender;
     scene.traverse(obj => {
-        if (obj.userData.isBoneHandle || obj.userData.isBoneGltf) obj.visible = showHelpers;
+        if (obj.userData.isBoneHandle || obj.userData.isBoneGltf || obj.userData.isMotionLimitVisual) obj.visible = showHelpers;
     });
     if (typeof boneLines !== "undefined") boneLines.forEach(line => line.visible = showHelpers);
     reapplyNodeSystem();
@@ -16540,9 +16807,8 @@ function serializeProjectRoot(root){
     // antes de que podamos reconstruirlos. Detectamos tanto el marcador nuevo
     // como el nombre usado por versiones anteriores.
     root.traverse(parent=>{
-        if(!parent.userData?.isBoneHelper) return;
         for(const child of [...parent.children]){
-            if(child.userData?.isRigControllerVisual || child.name === "__customRigShape"){
+            if(child.userData?.isMotionLimitVisual || (parent.userData?.isBoneHelper && (child.userData?.isRigControllerVisual || child.name === "__motionLimitVisual" || child.name === "__customRigShape"))){
                 const index = parent.children.indexOf(child);
                 removedRigVisuals.push({parent,child,index});
                 parent.remove(child);
@@ -16981,6 +17247,25 @@ function restoreLoadedBoneHelpers(roots){
     if(typeof updateBoneHelpers === "function") updateBoneHelpers();
 }
 
+function restoreLoadedMotionConstraints(roots){
+    // Los límites son controladores de editor separados de las raíces serializadas.
+    // Se reconstruyen desde userData.motionConstraint para que sobrevivan a guardar,
+    // cerrar/abrir proyectos e importar modelos sin depender del UUID del helper.
+    (roots || []).forEach(root=>{
+        if(!root) return;
+        root.traverse(node=>{
+            const constraint=node.userData?.motionConstraint;
+            if(!constraint || constraint.shape==="none") return;
+            ensureMotionData(node);
+            if(!constraint.visualMaterial || typeof constraint.visualMaterial!=="object"){
+                constraint.visualMaterial={color:0x35d6ff,opacity:0.8};
+            }
+            clampMotionObject(node,constraint);
+            makeMotionVisual(node,constraint);
+        });
+    });
+}
+
 async function loadProjectRecord(record){
     if(!record || !Array.isArray(record.roots)) throw new Error("El proyecto no contiene datos válidos.");
     clearCurrentProjectObjects();
@@ -16992,6 +17277,7 @@ async function loadProjectRecord(record){
         loadedRoots.push(root);
     }
     restoreLoadedBoneHelpers(loadedRoots);
+    restoreLoadedMotionConstraints(loadedRoots);
     const uuidMap = new Map();
     loadedRoots.forEach(root=>root.traverse(node=>uuidMap.set(node.uuid,node)));
     objects.length = 0;
@@ -17211,7 +17497,9 @@ async function loadModelFromLibrary(id){
     const uuidMap=new Map();
     root.traverse(node=>{const oldUuid=node.uuid;const newUuid=THREE.MathUtils.generateUUID();uuidMap.set(oldUuid,newUuid);node.uuid=newUuid;});
     scene.add(root);
+    // Reconstruir los límites desde los datos persistentes del objeto.
     const roots=[root];
+    restoreLoadedMotionConstraints(roots);
     restoreLoadedBoneHelpers(roots);
     root.traverse(node=>{if(node.userData?.type && !objects.includes(node)) objects.push(node);});
     if(!objects.includes(root)) objects.push(root);
@@ -17930,6 +18218,308 @@ document.addEventListener("keydown", event => {
     else if(key === "z") { event.preventDefault(); editorUndo(); }
     else if(key === "y") { event.preventDefault(); editorRedo(); }
 });
+
+
+
+/* ================= CONDICIONES DE MOVIMIENTO =================
+   Una única zona de movimiento por objeto. La zona se guarda en userData
+   y su representación es una ayuda de editor, oculta durante el render.
+*/
+const motionPanel = document.createElement("div");
+motionPanel.id = "motionConstraintPanel";
+motionPanel.style.cssText = "display:none;position:fixed;z-index:1000000;top:72px;right:12px;left:auto;width:min(390px,calc(100vw - 24px));max-height:calc(100vh - 90px);overflow:auto;overscroll-behavior:contain;box-sizing:border-box;background:#202020;color:#fff;border:1px solid #555;border-radius:10px;box-shadow:0 12px 35px #0009;padding:12px;font:13px Segoe UI,Arial";
+motionPanel.innerHTML = `
+ <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b>Condición de movimiento</b><button id="closeMotionPanel" class="itemBtn">✕</button></div>
+ <div id="motionSelectedName" style="color:#aaa;margin-bottom:8px">Selecciona un objeto</div>
+ <label style="display:block;margin:7px 0 3px">Forma del límite</label>
+ <select id="motionVisual" style="width:100%;padding:8px;background:#333;color:white;border:1px solid #555;border-radius:5px">
+  <option value="none">Desactivar</option><option value="cube">Cubo wire</option><option value="square">Cuadrado</option><option value="circle">Círculo</option>
+ </select>
+ <div id="motionPlaneWrap" style="display:none;margin-top:9px">
+  <label style="display:block;margin-bottom:3px">Plano de movimiento</label>
+  <select id="motionPlane" style="width:100%;padding:8px;background:#333;color:white;border:1px solid #555;border-radius:5px">
+   <option value="xy">X + Y</option><option value="zy">Z + Y</option><option value="zx">Z + X</option>
+  </select>
+  <div style="color:#aaa;font-size:11px;margin-top:4px">El objeto queda restringido a este plano y no puede desplazarse por el tercer eje.</div>
+ </div>
+ <div id="motionShapeEditor" style="display:none;position:relative;z-index:1;width:100%;max-height:none;overflow:visible;box-sizing:border-box;margin:10px 0 0;padding:11px;background:#292929;border:1px solid #555;border-radius:8px">
+  <b style="display:block;margin-bottom:7px">Ajustes de la forma</b>
+  <div style="font-weight:600;margin:5px 0">Tamaño</div>
+  <div class="motionTriple">
+   <label>X<input id="motionSizeX" type="number" min="0.01" step="0.1" value="2"></label>
+   <label>Y<input id="motionSizeY" type="number" min="0.01" step="0.1" value="2"></label>
+   <label>Z<input id="motionSizeZ" type="number" min="0.01" step="0.1" value="2"></label>
+  </div>
+  <div style="font-weight:600;margin:9px 0 5px">Rotación (grados)</div>
+  <div class="motionTriple">
+   <label>X<input id="motionRotX" type="number" step="1" value="0"></label>
+   <label>Y<input id="motionRotY" type="number" step="1" value="0"></label>
+   <label>Z<input id="motionRotZ" type="number" step="1" value="0"></label>
+  </div>
+  <div style="font-weight:600;margin:9px 0 5px">Posición</div>
+  <div class="motionTriple">
+   <label>X<input id="motionPosX" type="number" step="0.1" value="0"></label>
+   <label>Y<input id="motionPosY" type="number" step="0.1" value="0"></label>
+   <label>Z<input id="motionPosZ" type="number" step="0.1" value="0"></label>
+  </div>
+  <button id="applyMotionShape" class="itemBtn" style="width:100%;margin-top:10px">Aplicar ajustes</button>
+ </div>
+ <button id="removeMotionConstraint" class="itemBtn" style="width:100%;margin-top:8px">Quitar condición</button>
+ <div id="motionConstraintStatus" style="font-size:11px;color:#aaa;margin-top:8px">Una zona por objeto. Puedes cambiar su forma y ajustes.</div>
+`;
+document.body.appendChild(motionPanel);
+const motionStyle=document.createElement("style");
+motionStyle.textContent=`.motionTriple{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.motionTriple label{font-size:11px;color:#bbb;min-width:0}.motionTriple input{display:block;width:100%;min-width:0;box-sizing:border-box;margin-top:3px;padding:7px;background:#383838;color:white;border:1px solid #555;border-radius:5px}#motionConstraintPanel button,#motionConstraintPanel select{max-width:100%;box-sizing:border-box}#motionConstraintPanel .itemBtn{min-height:34px}@media(max-width:520px){#motionConstraintPanel{top:auto!important;right:8px!important;bottom:8px!important;left:8px!important;width:auto!important;max-height:58vh!important;padding:10px!important}.motionTriple{gap:4px}.motionTriple input{padding:6px 3px;font-size:12px}}`;
+document.head.appendChild(motionStyle);
+
+document.getElementById("openMotionConstraintBtn").addEventListener("click",()=>{
+ motionPanel.style.display=motionPanel.style.display==="none"?"block":"none";
+ renderMotionConstraints();
+});
+document.getElementById("closeMotionPanel").onclick=()=>motionPanel.style.display="none";
+function motionSelected(){return typeof getSelectedObject==="function"?getSelectedObject():selectedObject||null;}
+function ensureMotionData(obj){
+ if(!obj)return;
+ obj.userData=obj.userData||{};
+ const old=obj.userData.motionConstraint;
+ if(old && !old.shape){
+  // Migración de la condición lineal anterior: se convierte en una zona de movimiento.
+  const size=new THREE.Vector3(2,2,2);
+  if(old.axis==="x")size.x=Math.max(Math.abs(Number(old.to)-Number(old.from)),0.1);
+  if(old.axis==="y")size.y=Math.max(Math.abs(Number(old.to)-Number(old.from)),0.1);
+  if(old.axis==="z")size.z=Math.max(Math.abs(Number(old.to)-Number(old.from)),0.1);
+  obj.userData.motionConstraint={version:3,shape:old.visual==="square"?"square":old.visual==="circle"?"circle":"cube",plane:"xy",size:size.toArray(),rotation:[0,0,0],position:obj.position.toArray()};
+ }
+ const c=obj.userData.motionConstraint;
+ if(c && (!Number.isFinite(c.version) || c.version<4)){
+  obj.updateWorldMatrix(true,false);
+  const wp=obj.getWorldPosition(new THREE.Vector3());
+  const wq=obj.getWorldQuaternion(new THREE.Quaternion());
+  // Previous versions stored the object's local position as the zone center.
+  c.position=wp.toArray();
+  c.rotation=[0,0,0];
+  const e=new THREE.Euler().setFromQuaternion(wq,"XYZ");c.rotation=[e.x,e.y,e.z];
+  c.version=4;
+ }
+}
+function motionReadVector(prefix,fallback){
+ return ["X","Y","Z"].map((axis,i)=>{const el=document.getElementById(prefix+axis);const n=Number(el?.value);return Number.isFinite(n)?n:fallback[i];});
+}
+function motionWriteVector(prefix,v){
+ ["X","Y","Z"].forEach((axis,i)=>{const el=document.getElementById(prefix+axis);if(el)el.value=Number(v?.[i]??0).toFixed(3).replace(/\.?0+$/,"");});
+}
+function motionVisualGroup(obj){
+ if(!obj?.parent)return null;
+ // El límite vive directamente en la escena: no hereda rotación ni escala del objeto.
+ let group=null;
+ scene.traverse(ch=>{if(!group && ch.userData?.isMotionLimitVisual && ch.userData?.motionOwner===obj.uuid)group=ch;});
+ if(!group){
+  group=new THREE.Group();group.name="__motionLimitVisual_"+obj.uuid;
+  group.userData.isMotionLimitVisual=true;group.userData.editorUI=true;group.userData.motionOwner=obj.uuid;
+  scene.add(group);
+ }
+ return group;
+}
+function syncMotionVisualTransform(obj,group,c){
+ if(!obj||!group||!c)return;
+ // El límite conserva su propio centro. Al mover el objeto, el límite no lo sigue.
+ group.position.fromArray(c.position||[0,0,0]);
+ group.quaternion.setFromEuler(new THREE.Euler(...(c.rotation||[0,0,0]),"XYZ"));
+ group.scale.set(1,1,1);
+ group.updateMatrixWorld(true);
+ // Snapshot para calcular el desplazamiento del límite y transportar el objeto
+ // cuando el usuario manipula explícitamente el límite con el gizmo.
+ group.userData.motionLastPosition=group.position.clone();
+ group.userData.motionLastQuaternion=group.quaternion.clone();
+ group.userData.motionLastScale=group.scale.clone();
+}
+function removeMotionVisual(obj){
+ if(!obj)return;
+ let group=null;scene.traverse(ch=>{if(!group && ch.userData?.isMotionLimitVisual && ch.userData?.motionOwner===obj.uuid)group=ch;});
+ if(group){if(transform?.object===group)transform.detach();group.parent?.remove(group);}
+}
+function makeMotionVisual(obj,c){
+ if(!obj||!c||c.shape==="none"){removeMotionVisual(obj);return;}
+ const group=motionVisualGroup(obj);if(!group)return;
+ group.clear();
+ const size=new THREE.Vector3(...(c.size||[2,2,2])).max(new THREE.Vector3(.01,.01,.01));
+ syncMotionVisualTransform(obj,group,c);
+ const material=c.visualMaterial||(c.visualMaterial={color:0x35d6ff,opacity:0.8});
+ const color=Number.isFinite(material.color)?material.color:0x35d6ff;
+ const opacity=THREE.MathUtils.clamp(Number(material.opacity??0.8),0.05,1);
+ const lineMat=new THREE.LineBasicMaterial({color,transparent:true,opacity,depthTest:false});
+ if(c.shape==="cube"){
+  const mesh=new THREE.Mesh(new THREE.BoxGeometry(size.x,size.y,size.z),new THREE.MeshBasicMaterial({color,wireframe:true,transparent:true,opacity:opacity*.7,depthTest:false}));
+  mesh.renderOrder=999;group.add(mesh);
+ }else if(c.shape==="square"){
+  const plane=c.plane||"xy";
+  const dims=plane==="xy"?[size.x,size.y]:plane==="zy"?[size.z,size.y]:[size.z,size.x];
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(dims[0],dims[1]),new THREE.MeshBasicMaterial({color,wireframe:true,transparent:true,opacity,side:THREE.DoubleSide,depthTest:false}));
+  if(plane==="zy")mesh.rotation.y=Math.PI/2;else if(plane==="zx")mesh.rotation.x=Math.PI/2;
+  mesh.renderOrder=999;group.add(mesh);
+ }else if(c.shape==="circle"){
+  const plane=c.plane||"xy",dims=plane==="xy"?[size.x,size.y]:plane==="zy"?[size.z,size.y]:[size.z,size.x];
+  const points=[];for(let i=0;i<=128;i++){const a=i/128*Math.PI*2;points.push(new THREE.Vector3(Math.cos(a)*dims[0]/2,Math.sin(a)*dims[1]/2,0));}
+  const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),lineMat);
+  if(plane==="zy")line.rotation.y=Math.PI/2;else if(plane==="zx")line.rotation.x=Math.PI/2;
+  line.renderOrder=999;group.add(line);
+ }
+ group.visible=typeof viewportMode==="undefined"||viewportMode!=="render";
+}
+function clampMotionObject(obj,c){
+ if(!obj?.parent||!c||c.shape==="none")return;
+ const center=new THREE.Vector3(...(c.position||[0,0,0]));
+ const size=new THREE.Vector3(...(c.size||[2,2,2])).max(new THREE.Vector3(.01,.01,.01));
+ const zoneQ=new THREE.Quaternion().setFromEuler(new THREE.Euler(...(c.rotation||[0,0,0]),"XYZ"));
+ obj.updateWorldMatrix(true,true);
+ const worldPos=obj.getWorldPosition(new THREE.Vector3());
+ const local=worldPos.clone().sub(center).applyQuaternion(zoneQ.clone().invert());
+ // Reserve the object's world-space bounds so its geometry cannot cross the boundary.
+ const worldBox=new THREE.Box3().setFromObject(obj),half=new THREE.Vector3();
+ if(!worldBox.isEmpty()){
+  const corners=[];
+  for(let ix=0;ix<2;ix++)for(let iy=0;iy<2;iy++)for(let iz=0;iz<2;iz++)corners.push(new THREE.Vector3(ix?worldBox.max.x:worldBox.min.x,iy?worldBox.max.y:worldBox.min.y,iz?worldBox.max.z:worldBox.min.z).sub(worldPos).applyQuaternion(zoneQ.clone().invert()));
+  half.copy(new THREE.Box3().setFromPoints(corners).getSize(new THREE.Vector3())).multiplyScalar(.5);
+ }
+ const plane=c.plane||"xy";
+ if(c.shape==="cube"){
+  local.x=THREE.MathUtils.clamp(local.x,Math.min(0,-size.x/2+half.x),Math.max(0,size.x/2-half.x));
+  local.y=THREE.MathUtils.clamp(local.y,Math.min(0,-size.y/2+half.y),Math.max(0,size.y/2-half.y));
+  local.z=THREE.MathUtils.clamp(local.z,Math.min(0,-size.z/2+half.z),Math.max(0,size.z/2-half.z));
+ }else{
+  let u,v,ru,rv,hu,hv;
+  if(plane==="xy"){u=local.x;v=local.y;ru=size.x/2;rv=size.y/2;hu=half.x;hv=half.y;local.z=0;}
+  else if(plane==="zy"){u=local.z;v=local.y;ru=size.z/2;rv=size.y/2;hu=half.z;hv=half.y;local.x=0;}
+  else{u=local.z;v=local.x;ru=size.z/2;rv=size.x/2;hu=half.z;hv=half.x;local.y=0;}
+  ru=Math.max(0,ru-hu);rv=Math.max(0,rv-hv);
+  if(c.shape==="square"){u=THREE.MathUtils.clamp(u,-ru,ru);v=THREE.MathUtils.clamp(v,-rv,rv);}
+  else{ru=Math.max(ru,.001);rv=Math.max(rv,.001);const d=Math.sqrt((u*u)/(ru*ru)+(v*v)/(rv*rv));if(d>1){u/=d;v/=d;}}
+  if(plane==="xy"){local.x=u;local.y=v;}else if(plane==="zy"){local.z=u;local.y=v;}else{local.z=u;local.x=v;}
+ }
+ const clampedWorld=center.add(local.applyQuaternion(zoneQ));
+ const parentInv=obj.parent.matrixWorld.clone().invert();obj.position.copy(clampedWorld.applyMatrix4(parentInv));
+}
+function saveMotionConstraintFromUI(){
+ const obj=motionSelected();if(!obj)return;
+ const shape=document.getElementById("motionVisual").value;
+ if(shape==="none"){delete obj.userData.motionConstraint;removeMotionVisual(obj);renderMotionConstraints();if(typeof scheduleProjectAutosave==="function")scheduleProjectAutosave();return;}
+ const previous=obj.userData.motionConstraint||{};
+ obj.updateWorldMatrix(true,false);
+ const worldPosition=obj.getWorldPosition(new THREE.Vector3()).toArray();
+ const worldEuler=new THREE.Euler().setFromQuaternion(obj.getWorldQuaternion(new THREE.Quaternion()),"XYZ");
+ const c={version:5,shape,plane:document.getElementById("motionPlane").value,
+  size:motionReadVector("motionSize",previous.size||[2,2,2]),
+  rotation:motionReadVector("motionRot",previous.rotation||[worldEuler.x*180/Math.PI,worldEuler.y*180/Math.PI,worldEuler.z*180/Math.PI]).map(v=>v*Math.PI/180),
+  position:motionReadVector("motionPos",previous.position||worldPosition),
+  visualMaterial:previous.visualMaterial||{color:0x35d6ff,opacity:0.8}};
+ c.size=c.size.map(v=>Math.max(.01,Math.abs(v)));
+ obj.userData.motionConstraint=c;
+ // Rotation is shared between the object and its boundary; their positions remain independent.
+ const zoneWorldQ=new THREE.Quaternion().setFromEuler(new THREE.Euler(...c.rotation,"XYZ"));
+ const parentWorldQ=obj.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+ obj.quaternion.copy(parentWorldQ.multiply(zoneWorldQ));
+ clampMotionObject(obj,c);makeMotionVisual(obj,c);renderMotionConstraints();
+ if(typeof scheduleProjectAutosave==="function")scheduleProjectAutosave();
+}
+function renderMotionConstraints(){
+ const obj=motionSelected(),name=document.getElementById("motionSelectedName"),status=document.getElementById("motionConstraintStatus");
+ if(!obj){name.textContent="Selecciona un objeto";status.textContent="No hay objeto seleccionado.";return;}
+ ensureMotionData(obj);name.textContent="Objeto: "+(obj.name||obj.type);
+ const c=obj.userData.motionConstraint;
+ document.getElementById("motionVisual").value=c?.shape||"none";
+ document.getElementById("motionPlane").value=c?.plane||"xy";
+ document.getElementById("motionPlaneWrap").style.display=c&&c.shape!=="cube"?"block":"none";
+ document.getElementById("motionShapeEditor").style.display=c&&c.shape!=="none"?"block":"none";
+ motionWriteVector("motionSize",c?.size||[2,2,2]);
+ motionWriteVector("motionRot",(c?.rotation||[0,0,0]).map(v=>v*180/Math.PI));
+ obj.updateWorldMatrix(true,false);motionWriteVector("motionPos",c?.position||obj.getWorldPosition(new THREE.Vector3()).toArray());
+ status.textContent=c?`Zona activa: ${c.shape==="cube"?"Cubo wire":c.shape==="square"?"Cuadrado":"Círculo"} · ${c.shape==="cube"?"XYZ":c.plane.toUpperCase().split("").join(" + ")}`:"Elige una forma para limitar el movimiento.";
+ if(c)makeMotionVisual(obj,c);else removeMotionVisual(obj);
+}
+document.getElementById("motionVisual").addEventListener("change",()=>{
+ const obj=motionSelected();if(!obj){alert("Selecciona primero un objeto.");return;}
+ if(document.getElementById("motionVisual").value==="none"){delete obj.userData.motionConstraint;removeMotionVisual(obj);renderMotionConstraints();if(typeof scheduleProjectAutosave==="function")scheduleProjectAutosave();return;}
+ const old=obj.userData.motionConstraint;
+ if(old){old.shape=document.getElementById("motionVisual").value;old.plane=old.plane||"xy";obj.userData.motionConstraint=old;}
+ else {obj.updateWorldMatrix(true,false);const wp=obj.getWorldPosition(new THREE.Vector3());const we=new THREE.Euler().setFromQuaternion(obj.getWorldQuaternion(new THREE.Quaternion()),"XYZ");obj.userData.motionConstraint={version:4,shape:document.getElementById("motionVisual").value,plane:"xy",size:[2,2,2],rotation:[we.x,we.y,we.z],position:wp.toArray()};}
+ renderMotionConstraints();saveMotionConstraintFromUI();
+});
+document.getElementById("motionPlane").addEventListener("change",saveMotionConstraintFromUI);
+document.getElementById("applyMotionShape").onclick=saveMotionConstraintFromUI;
+["motionSizeX","motionSizeY","motionSizeZ","motionRotX","motionRotY","motionRotZ","motionPosX","motionPosY","motionPosZ"].forEach(id=>{
+ document.getElementById(id).addEventListener("change",saveMotionConstraintFromUI);
+});
+document.getElementById("removeMotionConstraint").onclick=()=>{
+ const obj=motionSelected();if(!obj)return;delete obj.userData.motionConstraint;removeMotionVisual(obj);renderMotionConstraints();if(typeof scheduleProjectAutosave==="function")scheduleProjectAutosave();
+};
+let activeMotionShapeOwner=null;
+function motionWorldToObjectTransform(obj,group){
+ if(!obj?.parent||!group)return;
+ const c=obj.userData.motionConstraint;if(!c)return;
+ group.updateWorldMatrix(true,false);
+ const newPos=group.getWorldPosition(new THREE.Vector3());
+ const newQ=group.getWorldQuaternion(new THREE.Quaternion());
+ const oldPos=group.userData.motionLastPosition?.clone()||newPos.clone();
+ const oldQ=group.userData.motionLastQuaternion?.clone()||newQ.clone();
+ const oldScale=group.userData.motionLastScale?.clone()||new THREE.Vector3(1,1,1);
+ const newScale=group.scale.clone();
+ // El límite es el controlador/parent: al moverlo o rotarlo, el objeto
+ // acompaña manteniendo su posición relativa. Al mover el objeto, en cambio,
+ // este bloque no se ejecuta y el límite permanece fijo.
+ const deltaQ=newQ.clone().multiply(oldQ.clone().invert());
+ obj.updateWorldMatrix(true,false);
+ const objWorldPos=obj.getWorldPosition(new THREE.Vector3());
+ const objWorldQ=obj.getWorldQuaternion(new THREE.Quaternion());
+ const carriedPos=newPos.clone().add(objWorldPos.sub(oldPos).applyQuaternion(deltaQ));
+ const carriedQ=deltaQ.multiply(objWorldQ);
+ const parentInv=obj.parent.matrixWorld.clone().invert();
+ obj.position.copy(carriedPos.applyMatrix4(parentInv));
+ const parentQ=obj.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+ obj.quaternion.copy(parentQ.multiply(carriedQ));
+ // Escalar el límite cambia solo sus dimensiones, nunca la escala del objeto.
+ const ratio=new THREE.Vector3(
+  oldScale.x!==0?newScale.x/oldScale.x:1,
+  oldScale.y!==0?newScale.y/oldScale.y:1,
+  oldScale.z!==0?newScale.z/oldScale.z:1
+ );
+ c.size=(c.size||[2,2,2]).map((v,i)=>Math.max(.01,Math.abs(v*ratio.getComponent(i))));
+ c.position=newPos.toArray();
+ const e=new THREE.Euler().setFromQuaternion(newQ,"XYZ");c.rotation=[e.x,e.y,e.z];
+ group.scale.set(1,1,1);
+ group.userData.motionLastPosition=group.position.clone();
+ group.userData.motionLastQuaternion=group.quaternion.clone();
+ group.userData.motionLastScale=group.scale.clone();
+}
+if(typeof transform!=="undefined"&&transform?.addEventListener){
+ transform.addEventListener("objectChange",()=>{
+  const target=transform.object;
+  if(target?.userData?.isMotionLimitVisual){
+   const owner=objects.find(o=>o.uuid===target.userData.motionOwner)||scene.getObjectByProperty("uuid",target.userData.motionOwner);
+   if(owner?.userData?.motionConstraint){
+    motionWorldToObjectTransform(owner,target);
+    makeMotionVisual(owner,owner.userData.motionConstraint);
+    renderMotionConstraints();
+    // El gizmo debe continuar unido al límite editable, no al objeto.
+    if(transform.object!==target)transform.attach(target);
+    if(typeof scheduleProjectAutosave==="function")scheduleProjectAutosave();
+   }
+   return;
+  }
+  const obj=target;
+  if(obj?.userData?.motionConstraint){
+   const c=obj.userData.motionConstraint;
+   obj.updateWorldMatrix(true,false);
+   const wq=obj.getWorldQuaternion(new THREE.Quaternion());
+   const e=new THREE.Euler().setFromQuaternion(wq,"XYZ");c.rotation=[e.x,e.y,e.z];
+   clampMotionObject(obj,c);
+   // El movimiento del objeto no desplaza el límite; solo sincroniza su rotación.
+   const group=motionVisualGroup(obj);
+   if(group){syncMotionVisualTransform(obj,group,c);}
+   if(typeof scheduleProjectAutosave==="function")scheduleProjectAutosave();
+  }
+ });
+}
+
 
 
 animate();
