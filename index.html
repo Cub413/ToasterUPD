@@ -3769,6 +3769,36 @@ input, textarea, button, select{
 
 
 <div style="margin-top:8px;padding:10px;background:#1b1b1b;border:1px solid #333;border-radius:8px;">
+    <div style="font-size:12px;color:#eee;margin-bottom:10px;">Sensibilidad de cámara</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <input id="cameraSensitivityInput" type="range" min="0.1" max="3" step="0.1" value="1" style="flex:1;accent-color:#4ea1ff;">
+        <span id="cameraSensitivityValue" style="font-size:11px;color:#aaa;min-width:32px;text-align:right;">1.0x</span>
+    </div>
+    <div style="font-size:10px;color:#888;margin-top:4px;">Afecta el giro, zoom y desplazamiento de la vista.</div>
+    <div style="font-size:12px;color:#eee;margin:14px 0 10px;">Sensibilidad de Transform Controls</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <input id="transformSensitivityInput" type="range" min="0.1" max="3" step="0.1" value="1" style="flex:1;accent-color:#4ea1ff;">
+        <span id="transformSensitivityValue" style="font-size:11px;color:#aaa;min-width:32px;text-align:right;">1.0x</span>
+    </div>
+    <div style="font-size:10px;color:#888;margin-top:4px;">Ajusta el tamaño del gizmo para facilitar su selección y manipulación.</div>
+</div>
+
+<div style="margin-top:8px;padding:10px;background:#1b1b1b;border:1px solid #333;border-radius:8px;">
+    <div style="font-size:12px;color:#eee;margin-bottom:10px;">Sensibilidad de cámara</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <input id="cameraSensitivityInput" type="range" min="0.1" max="3" step="0.1" value="1" style="flex:1;accent-color:#4ea1ff;">
+        <span id="cameraSensitivityValue" style="font-size:11px;color:#aaa;min-width:32px;text-align:right;">1.0x</span>
+    </div>
+    <div style="font-size:10px;color:#888;margin-top:4px;">Afecta el giro y el desplazamiento de la vista.</div>
+    <div style="font-size:12px;color:#eee;margin:14px 0 10px;">Sensibilidad de Transform Controls</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <input id="transformSensitivityInput" type="range" min="0.1" max="3" step="0.1" value="1" style="flex:1;accent-color:#4ea1ff;">
+        <span id="transformSensitivityValue" style="font-size:11px;color:#aaa;min-width:32px;text-align:right;">1.0x</span>
+    </div>
+    <div style="font-size:10px;color:#888;margin-top:4px;">Ajusta el tamaño de los controles para facilitar su selección y manipulación.</div>
+</div>
+
+<div style="margin-top:8px;padding:10px;background:#1b1b1b;border:1px solid #333;border-radius:8px;">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
         <span style="font-size:12px;color:#eee;">Guardado automático</span>
         <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:#bbb;">
@@ -5678,6 +5708,44 @@ const loader = new GLTFLoader();
 /* TRANSFORM */
 const transform = new TransformControls(camera,renderer.domElement);
 scene.add(transform);
+
+// Sensibilidades persistentes: se comparten entre las distintas vistas de Settings.
+const EDITOR_CONTROLS_SETTINGS_KEY = "toaster1d_editor_controls_v1";
+let editorControlsSettings = { camera: 1, transform: 1 };
+try {
+    const stored = JSON.parse(localStorage.getItem(EDITOR_CONTROLS_SETTINGS_KEY) || "null");
+    if (stored && typeof stored === "object") {
+        if (Number.isFinite(Number(stored.camera))) editorControlsSettings.camera = Math.max(0.1, Math.min(3, Number(stored.camera)));
+        if (Number.isFinite(Number(stored.transform))) editorControlsSettings.transform = Math.max(0.1, Math.min(3, Number(stored.transform)));
+    }
+} catch (error) { console.warn("No se pudieron leer los ajustes de controles:", error); }
+function saveEditorControlsSettings() {
+    try { localStorage.setItem(EDITOR_CONTROLS_SETTINGS_KEY, JSON.stringify(editorControlsSettings)); }
+    catch (error) { console.warn("No se pudieron guardar los ajustes de controles:", error); }
+}
+function applyCameraSensitivity(value) {
+    const sensitivity = Math.max(0.1, Math.min(3, Number(value) || 1));
+    editorControlsSettings.camera = sensitivity;
+    orbit.rotateSpeed = sensitivity;
+    orbit.panSpeed = sensitivity;
+    orbit.zoomSpeed = sensitivity;
+    document.querySelectorAll("#cameraSensitivityInput").forEach(input => input.value = String(sensitivity));
+    document.querySelectorAll("#cameraSensitivityValue").forEach(label => label.textContent = sensitivity.toFixed(1) + "x");
+    saveEditorControlsSettings();
+}
+function applyTransformSensitivity(value) {
+    const sensitivity = Math.max(0.1, Math.min(3, Number(value) || 1));
+    editorControlsSettings.transform = sensitivity;
+    transform.setSize(sensitivity);
+    document.querySelectorAll("#transformSensitivityInput").forEach(input => input.value = String(sensitivity));
+    document.querySelectorAll("#transformSensitivityValue").forEach(label => label.textContent = sensitivity.toFixed(1) + "x");
+    saveEditorControlsSettings();
+}
+document.querySelectorAll("#cameraSensitivityInput").forEach(input => input.addEventListener("input", event => applyCameraSensitivity(event.target.value)));
+document.querySelectorAll("#transformSensitivityInput").forEach(input => input.addEventListener("input", event => applyTransformSensitivity(event.target.value)));
+applyCameraSensitivity(editorControlsSettings.camera);
+applyTransformSensitivity(editorControlsSettings.transform);
+
 /* ========================= */
 /* AUTOKEY */
 /* ========================= */
@@ -7901,50 +7969,81 @@ const cameraViewBtn =
     );
 
 cameraViewBtn.onclick = () => {
-    
-    // SALIR DE CÁMARA
+    // Salir de la cámara de escena y volver a la vista libre del editor.
     if (usingSceneCamera) {
-        
         usingSceneCamera = false;
-        
         activeSceneCamera = null;
-        
         orbit.enabled = true;
-        
         cameraViewBtn.classList.remove("active");
-        
         transform.visible = true;
-        
-        if (selected) {
-            transform.attach(selected);
-        }
-        
+        if (selected) transform.attach(selected);
         return;
     }
-    
-    // ENTRAR EN CÁMARA
-    if (!selected) return;
-    
-    if (selected.userData.type !== "camera") return;
-    
-    activeSceneCamera = selected;
-    
-    usingSceneCamera = true;
-    
-    orbit.enabled = true;
 
-if (activeSceneCamera) {
-    
-    orbit.target.copy(
-        activeSceneCamera.position
-    );
-}
+    if (!selected || selected.userData.type !== "camera" || !selected.userData.camera) return;
+
+    activeSceneCamera = selected;
+    usingSceneCamera = true;
+
+    // Coloca la cámara de navegación del editor en la misma pose que la cámara
+    // seleccionada. OrbitControls sigue actuando sobre ella y sincroniza su pose
+    // con la cámara de escena que se está previsualizando.
+    scene.updateMatrixWorld(true);
+    const sceneCam = activeSceneCamera.userData.camera;
+    const worldPosition = new THREE.Vector3();
+    const worldQuaternion = new THREE.Quaternion();
+    sceneCam.getWorldPosition(worldPosition);
+    sceneCam.getWorldQuaternion(worldQuaternion);
+    camera.position.copy(worldPosition);
+    camera.quaternion.copy(worldQuaternion);
+    camera.updateMatrixWorld(true);
+
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(worldQuaternion);
+    orbit.target.copy(worldPosition).add(forward.multiplyScalar(5));
+    orbit.enabled = true;
+    orbit.update();
     transform.detach();
-    
     transform.visible = false;
-    
     cameraViewBtn.classList.add("active");
 };
+
+// Mantiene la cámara de la escena sincronizada con OrbitControls mientras se
+// previsualiza. Se convierte la pose mundial a coordenadas locales de su grupo.
+orbit.addEventListener("change", () => {
+    if (!usingSceneCamera || !activeSceneCamera?.userData?.camera) return;
+
+    const sceneCam = activeSceneCamera.userData.camera;
+
+    // OrbitControls mueve la cámara de navegación del editor. Convertimos esa
+    // pose en la transformación del OBJETO cámara (el modelo visible), no solo
+    // en la transformación interna de PerspectiveCamera.
+    camera.updateMatrixWorld(true);
+    sceneCam.updateMatrix();
+    const desiredCameraWorld = camera.matrixWorld.clone();
+
+    // La cámara puede tener una transformación local propia dentro del modelo.
+    // La eliminamos matemáticamente para obtener la pose que debe tener el grupo.
+    const desiredGroupWorld = desiredCameraWorld.multiply(
+        sceneCam.matrix.clone().invert()
+    );
+
+    const parent = activeSceneCamera.parent;
+    const desiredGroupLocal = desiredGroupWorld.clone();
+
+    if (parent) {
+        parent.updateMatrixWorld(true);
+        desiredGroupLocal.premultiply(parent.matrixWorld.clone().invert());
+    }
+
+    desiredGroupLocal.decompose(
+        activeSceneCamera.position,
+        activeSceneCamera.quaternion,
+        activeSceneCamera.scale
+    );
+
+    activeSceneCamera.updateMatrix();
+    activeSceneCamera.updateMatrixWorld(true);
+});
 function createAxis(color, axis, labelText) {
     
     const group = new THREE.Group();
