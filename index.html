@@ -17072,16 +17072,56 @@ async function loadModelFromLibrary(id){
     scheduleProjectAutosave();
     return root;
 }
-// Exporta el registro completo: escena serializada + huesos/controladores/nodos.
-function exportModelLibraryRecord(record){
-    const payload={format:"ToasterModel",version:1,exportedAt:Date.now(),model:record};
-    const blob=new Blob([JSON.stringify(payload)],{type:"application/json"});
-    const url=URL.createObjectURL(blob);
-    const a=document.createElement("a");
-    const safeName=(record.name||"modelo").replace(/[\\/:*?"<>|]+/g,"_").trim()||"modelo";
-    a.href=url; a.download=safeName+".toastermodel.json";
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),1500);
+// Exportación compatible con Android/WebView.
+// Comparte el archivo mediante el selector nativo cuando está disponible;
+// si no, utiliza la descarga estándar del navegador.
+async function exportModelLibraryRecord(record){
+    if(!record || !record.root) throw new Error("El modelo no contiene datos para exportar.");
+    const safeName=(record.name||"modelo").replace(/[\\/:*?"<>|]+/g,"_").trim().slice(0,60)||"modelo";
+    const fileName=safeName+".toastermodel.json";
+    let jsonText;
+    try{
+        jsonText=JSON.stringify({format:"ToasterModel",version:1,exportedAt:Date.now(),model:record});
+    }catch(error){
+        console.error("Error preparando el JSON del modelo:",error);
+        throw new Error("No se pudo preparar el modelo. Puede ser demasiado grande o contener datos no exportables.");
+    }
+    if(!jsonText || jsonText.length<2) throw new Error("El modelo está vacío y no se puede exportar.");
+    const blob=new Blob([jsonText],{type:"application/json;charset=utf-8"});
+    jsonText=null;
+
+    // En Android, compartir como archivo suele ser más fiable que descargar un Blob
+    // desde una WebView que no tenga configurado un gestor de descargas.
+    try{
+        if(typeof File==="function" && navigator.share && navigator.canShare){
+            const file=new File([blob],fileName,{type:"application/json"});
+            if(navigator.canShare({files:[file]})){
+                await navigator.share({files:[file],title:fileName});
+                return true;
+            }
+        }
+    }catch(error){
+        if(error && error.name==="AbortError") return false;
+        console.warn("Compartir archivo no disponible; se usará descarga:",error);
+    }
+
+    let url=null, link=null;
+    try{
+        url=URL.createObjectURL(blob);
+        link=document.createElement("a");
+        link.href=url;
+        link.download=fileName;
+        link.style.display="none";
+        document.body.appendChild(link);
+        link.click();
+    }catch(error){
+        console.error("Error iniciando descarga del modelo:",error);
+        throw new Error("Android no pudo iniciar la descarga. Comprueba los permisos de almacenamiento.");
+    }finally{
+        if(link) link.remove();
+        if(url) setTimeout(()=>URL.revokeObjectURL(url),60000);
+    }
+    return true;
 }
 async function importModelLibraryFile(file){
     if(!file) return null;
@@ -17127,7 +17167,17 @@ async function refreshModelLibraryList(){
             const load=document.createElement("button"); load.textContent="Añadir";
             load.onclick=async()=>{try{await loadModelFromLibrary(record.id);modelLibraryStatus.textContent="Modelo añadido a la escena.";}catch(e){modelLibraryStatus.textContent=e.message;}};
             const exportBtn=document.createElement("button"); exportBtn.textContent="Exportar";
-            exportBtn.onclick=()=>{try{exportModelLibraryRecord(record);modelLibraryStatus.textContent="Modelo exportado correctamente.";}catch(e){modelLibraryStatus.textContent=e.message||"No se pudo exportar.";}};
+            exportBtn.onclick=async()=>{
+                exportBtn.disabled=true;
+                modelLibraryStatus.textContent="Preparando exportación...";
+                try{
+                    const exported=await exportModelLibraryRecord(record);
+                    modelLibraryStatus.textContent=exported?"Exportación preparada. Elige dónde guardar o compartir el archivo.":"Exportación cancelada.";
+                }catch(e){
+                    console.error("Exportación de modelo fallida:",e);
+                    modelLibraryStatus.textContent=e.message||"No se pudo exportar.";
+                }finally{exportBtn.disabled=false;}
+            };
             const del=document.createElement("button"); del.textContent="Eliminar"; del.className="projectDeleteBtn";
             del.onclick=async()=>{if(!await toasterConfirm({title:"Eliminar modelo",message:"¿Eliminar «"+record.name+"» de la biblioteca?",confirmText:"Eliminar",danger:true}))return;const db=await openModelLibraryDB();await new Promise((res,rej)=>{const tx=db.transaction(MODEL_STORE_NAME,"readwrite");tx.objectStore(MODEL_STORE_NAME).delete(record.id);tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});refreshModelLibraryList();};
             actions.append(load,exportBtn,del); row.append(info,actions); host.append(row);
