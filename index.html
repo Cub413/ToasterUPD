@@ -4570,7 +4570,7 @@ scene.add(cube);
     <div class="projectListHeading" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
       <span>Modelos guardados en esta app</span>
       <button id="importModelFileBtn" type="button">＋ Importar modelo</button>
-      <input id="importModelFileInput" type="file" accept=".json,application/json" style="display:none">
+      <input id="importModelFileInput" type="file" accept=".json,.zip,application/json,application/zip" style="display:none">
     </div>
     <div id="savedModelsList"><div class="projectListEmpty">Cargando biblioteca...</div></div>
     <div id="modelLibraryStatus" aria-live="polite" style="min-height:18px;margin-top:10px;color:#9ed6a5;font-size:12px;text-align:center"></div>
@@ -17202,75 +17202,94 @@ async function writeModelJsonIncrementally(value,write,onProgress){
     return processed;
 }
 
+// ZIP ligero de una sola entrada. CompressionStream evita cargar una librería ZIP
+// completa; se usa DEFLATE y el ZIP se arma con descriptor de datos.
+function makeCrc32(){
+    let crc=0xffffffff;
+    return {update(bytes){for(let i=0;i<bytes.length;i++){crc^=bytes[i];for(let j=0;j<8;j++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}},value(){return (crc^0xffffffff)>>>0;}};
+}
+function zipU16(v){const a=new Uint8Array(2);new DataView(a.buffer).setUint16(0,v,true);return a;}
+function zipU32(v){const a=new Uint8Array(4);new DataView(a.buffer).setUint32(0,v>>>0,true);return a;}
+function concatBytes(parts){const total=parts.reduce((n,p)=>n+p.length,0);const out=new Uint8Array(total);let at=0;for(const p of parts){out.set(p,at);at+=p.length;}return out;}
+async function buildModelZip(payload,fileName,onProgress){
+    if(typeof CompressionStream!=='function')throw new Error('Este WebView no admite compresión ZIP. Actualiza Android System WebView/Chrome e inténtalo de nuevo.');
+    let compressor;
+    try{compressor=new CompressionStream('deflate-raw');}catch(e){throw new Error('Este WebView no admite el método de compresión necesario para ZIP.');}
+    const writer=compressor.writable.getWriter();
+    const reader=compressor.readable.getReader();
+    const compressed=[];let compressedSize=0;
+    const readTask=(async()=>{while(true){const {value,done}=await reader.read();if(done)break;compressed.push(value);compressedSize+=value.length;}})();
+    const crc=makeCrc32();let rawSize=0;
+    const writeTask=writeModelJsonIncrementally(payload,async chunk=>{crc.update(chunk);rawSize+=chunk.length;await writer.write(chunk);},count=>onProgress?.(count,rawSize));
+    try{await writeTask;await writer.close();await readTask;}catch(e){try{await writer.abort();}catch(_){}throw e;}
+    if(rawSize>0xffffffff||compressedSize>0xffffffff)throw new Error('El modelo supera el límite ZIP clásico de 4 GB.');
+    const nameBytes=new TextEncoder().encode(fileName);
+    const localOffset=0;
+    const localHeader=concatBytes([zipU32(0x04034b50),zipU16(20),zipU16(0x0808),zipU16(8),zipU16(0),zipU16(0),zipU32(0),zipU32(0),zipU32(0),zipU16(nameBytes.length),zipU16(0),nameBytes]);
+    const descriptor=concatBytes([zipU32(0x08074b50),zipU32(crc.value()),zipU32(compressedSize),zipU32(rawSize)]);
+    const central=concatBytes([zipU32(0x02014b50),zipU16(20),zipU16(20),zipU16(0x0808),zipU16(8),zipU16(0),zipU16(0),zipU32(crc.value()),zipU32(compressedSize),zipU32(rawSize),zipU16(nameBytes.length),zipU16(0),zipU16(0),zipU16(0),zipU16(0),zipU32(0),zipU32(localOffset),nameBytes]);
+    const end=concatBytes([zipU32(0x06054b50),zipU16(0),zipU16(0),zipU16(1),zipU16(1),zipU32(central.length),zipU32(localHeader.length+compressedSize+descriptor.length),zipU16(0)]);
+    return new Blob([localHeader,...compressed,descriptor,central,end],{type:'application/zip'});
+}
 async function exportModelLibraryRecord(record){
-    if(!record||!record.root)throw new Error("El modelo no contiene datos para exportar.");
-    const safeName=(record.name||"modelo").replace(/[\\/:*?"<>|]+/g,"_").trim().slice(0,60)||"modelo";
-    const fileName=safeName+".toastermodel.json";
-    const payload={format:"ToasterModel",version:1,exportedAt:Date.now(),model:record};
-    let fileHandle=null,writable=null,bytes=0;
-
-    // El selector debe abrirse directamente desde el toque del usuario.
-    if(typeof window.showSaveFilePicker==="function"){
-        try{
-            fileHandle=await window.showSaveFilePicker({suggestedName:fileName,types:[{description:"Modelo Toaster1D",accept:{"application/json":[".json"]}}]});
-            writable=await fileHandle.createWritable();
-        }catch(error){
-            if(error?.name==="AbortError")return false;
-            console.warn("Guardado directo no disponible; se usará descarga compatible:",error);
-            fileHandle=null;writable=null;
-        }
-    }
-
-    if(writable){
-        try{
-            updateModelExportProgress(1,"Escribiendo directamente en el dispositivo...","Modo de bajo consumo: no se crea un Blob gigante.");
-            bytes=await writeModelJsonIncrementally(payload,chunk=>writable.write(chunk),count=>{
-                const mb=(count/1048576).toFixed(1);
-                updateModelExportProgress(Math.min(95,5+Math.log2(count/1048576+1)*12),"Exportando modelo...",mb+" MB procesados · escritura directa");
-            });
-            updateModelExportProgress(98,"Finalizando archivo...","Guardando los últimos datos.");
-            await writable.close();writable=null;
-            updateModelExportProgress(100,"Exportación completada",(bytes/1048576).toFixed(1)+" MB escritos en el dispositivo.");
-            return true;
-        }catch(error){
-            try{await writable.abort();}catch(_){}
-            console.error("Error escribiendo el modelo:",error);
-            throw new Error("No se pudo escribir el archivo. Comprueba el espacio disponible e inténtalo nuevamente.");
-        }
-    }
-
-    // Compatibilidad con Appilix/WebView sin selector de archivos: generar
-    // fragmentos JSON progresivamente y crear el Blob una sola vez al final.
-    // Se evita el pico adicional de JSON.stringify() + Blob([jsonText]).
-    const chunks=[];
-    updateModelExportProgress(1,"Preparando exportación compatible...","El WebView no ofrece escritura directa; preparando la descarga.");
+    if(!record||!record.root)throw new Error('El modelo no contiene datos para exportar.');
+    const safeName=(record.name||'modelo').replace(/[\\/:*?"<>|]+/g,'_').trim().slice(0,60)||'modelo';
+    const jsonName=safeName+'.toastermodel.json';
+    const zipName=safeName+'.toastermodel.zip';
+    const payload={format:'ToasterModel',version:1,exportedAt:Date.now(),model:record};
+    updateModelExportProgress(1,'Comprimiendo modelo...','Generando un ZIP para reducir el tamaño de descarga.');
+    let blob;
     try{
-        bytes=await writeModelJsonIncrementally(payload,chunk=>{chunks.push(chunk);},count=>{
+        blob=await buildModelZip(payload,jsonName,(count)=>{
             const mb=(count/1048576).toFixed(1);
-            updateModelExportProgress(Math.min(92,3+Math.log2(count/1048576+1)*11),"Procesando modelo...",mb+" MB preparados");
+            updateModelExportProgress(Math.min(94,4+Math.log2(count/1048576+1)*13),'Comprimiendo modelo...',mb+' MB procesados');
         });
-        updateModelExportProgress(95,"Creando archivo descargable...","Preparando la descarga de Appilix.");
-        const blob=new Blob(chunks,{type:"application/json;charset=utf-8"});
-        chunks.length=0;
-        updateModelExportProgress(98,"Iniciando descarga...",(bytes/1048576).toFixed(1)+" MB · no cierres la aplicación.");
-        const url=URL.createObjectURL(blob);
-        const link=document.createElement("a");
-        link.href=url;link.download=fileName;link.style.display="none";
-        document.body.appendChild(link);link.click();
-        setTimeout(()=>{link.remove();URL.revokeObjectURL(url);},120000);
-        updateModelExportProgress(100,"Descarga solicitada", "Si Appilix muestra su gestor de descargas, espera a que termine antes de cerrar la app.");
-        return true;
-    }catch(error){
-        chunks.length=0;
-        console.error("Error durante la exportación incremental:",error);
-        throw error instanceof Error?error:new Error("No se pudo exportar el modelo.");
-    }
+    }catch(error){console.error('ZIP export error:',error);throw error;}
+    updateModelExportProgress(96,'Preparando descarga...',(blob.size/1048576).toFixed(1)+' MB comprimidos.');
+    // No usar showSaveFilePicker: en Appilix puede abrir el selector "Mis archivos".
+    // El enlace de descarga deja que Appilix/Android gestione el archivo descargado.
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement('a');link.href=url;link.download=zipName;link.rel='noopener';link.style.display='none';
+    document.body.appendChild(link);link.click();
+    setTimeout(()=>{link.remove();URL.revokeObjectURL(url);},180000);
+    updateModelExportProgress(100,'ZIP listo para descargar',(blob.size/1048576).toFixed(1)+' MB · '+zipName);
+    return true;
+}
+async function unzipSingleJsonFile(file){
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    let eocd=-1;
+    for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--){if(view.getUint32(i,true)===0x06054b50){eocd=i;break;}}
+    if(eocd<0)throw new Error('El ZIP está dañado o no contiene un directorio válido.');
+    const centralOffset=view.getUint32(eocd+16,true);
+    if(view.getUint32(centralOffset,true)!==0x02014b50)throw new Error('No se encontró el archivo del modelo dentro del ZIP.');
+    const method=view.getUint16(centralOffset+10,true);
+    const compressedSize=view.getUint32(centralOffset+20,true);
+    const nameLen=view.getUint16(centralOffset+28,true),extraLen=view.getUint16(centralOffset+30,true),commentLen=view.getUint16(centralOffset+32,true);
+    const localOffset=view.getUint32(centralOffset+42,true);
+    const entryName=new TextDecoder().decode(bytes.slice(centralOffset+46,centralOffset+46+nameLen));
+    if(!/\.json$/i.test(entryName))throw new Error('El ZIP no contiene un archivo JSON de Toaster1D.');
+    if(view.getUint32(localOffset,true)!==0x04034b50)throw new Error('La entrada ZIP está dañada.');
+    const localNameLen=view.getUint16(localOffset+26,true),localExtraLen=view.getUint16(localOffset+28,true);
+    const dataStart=localOffset+30+localNameLen+localExtraLen;
+    const compressed=bytes.slice(dataStart,dataStart+compressedSize);
+    let output;
+    if(method===0)output=compressed;
+    else if(method===8){
+        if(typeof DecompressionStream!=='function')throw new Error('Este WebView no puede descomprimir ZIP. Actualiza Android System WebView/Chrome o importa el JSON.');
+        const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        output=new Uint8Array(await new Response(stream).arrayBuffer());
+    }else throw new Error('Método de compresión ZIP no compatible.');
+    return new TextDecoder().decode(output);
 }
 async function importModelLibraryFile(file){
     if(!file) return null;
     let data;
-    try{data=JSON.parse(await file.text());}
-    catch(_){throw new Error("El archivo no contiene un JSON válido.");}
+    try{
+        const isZip=/\.zip$/i.test(file.name)||file.type==='application/zip';
+        const text=isZip?await unzipSingleJsonFile(file):await file.text();
+        data=JSON.parse(text);
+    }catch(error){throw new Error(error?.message||'El archivo no contiene un JSON/ZIP válido.');}
     const record=data?.format==="ToasterModel"?data.model:data?.model||data;
     if(!record || !record.root || typeof record.root!=="object")
         throw new Error("El archivo no es un modelo válido de Toaster.");
