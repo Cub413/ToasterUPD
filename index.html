@@ -3667,7 +3667,7 @@ input, textarea, button, select{
         <img src="archivos/toastertext.png">
       </div>
 
-<div class="version2" id="appVersion">v 1.07.00</div>
+<div class="version2" id="appVersion">v 1.06.00</div>
 
 <div id="updateModal" class="updateModal hidden">
     <div class="updateBox">
@@ -17122,184 +17122,176 @@ async function loadModelFromLibrary(id){
     scheduleProjectAutosave();
     return root;
 }
-// Exportación compatible con Android/WebView.
-// Comparte el archivo mediante el selector nativo cuando está disponible;
-// si no, utiliza la descarga estándar del navegador.
+// Exportación de modelos optimizada para Android WebView / Appilix.
+// Prioridad: escribir directamente al disco (File System Access API) sin crear
+// un JSON gigante ni un Blob intermedio. Si WebView no ofrece esa API, se usa
+// una serialización incremental y un único Blob como compatibilidad.
+function ensureModelExportProgress(){
+    let wrap=document.getElementById("modelExportProgress");
+    if(wrap) return wrap;
+    wrap=document.createElement("div");
+    wrap.id="modelExportProgress";
+    wrap.style.cssText="display:none;margin:12px 0;padding:12px;border:1px solid #393939;border-radius:12px;background:#171717;color:#eee";
+    wrap.innerHTML='<div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;margin-bottom:8px"><span id="modelExportProgressLabel">Preparando exportación...</span><b id="modelExportProgressValue">0%</b></div><div style="height:7px;border-radius:9px;background:#333;overflow:hidden"><div id="modelExportProgressFill" style="height:100%;width:0%;background:#e68b36;border-radius:9px;transition:width .18s"></div></div><div id="modelExportProgressDetail" style="font-size:11px;color:#aaa;margin-top:7px">No cierres Toaster1D durante la exportación.</div>';
+    const status=document.getElementById("modelLibraryStatus");
+    if(status) status.insertAdjacentElement("afterend",wrap);
+    return wrap;
+}
+function updateModelExportProgress(percent,label,detail){
+    ensureModelExportProgress().style.display="block";
+    const p=Math.max(0,Math.min(100,percent||0));
+    const fill=document.getElementById("modelExportProgressFill");
+    const value=document.getElementById("modelExportProgressValue");
+    const title=document.getElementById("modelExportProgressLabel");
+    const info=document.getElementById("modelExportProgressDetail");
+    if(fill)fill.style.width=p+"%";
+    if(value)value.textContent=Math.round(p)+"%";
+    if(title)title.textContent=label||"Exportando modelo...";
+    if(info)info.textContent=detail||"No cierres Toaster1D durante la exportación.";
+}
+function hideModelExportProgress(){
+    const el=document.getElementById("modelExportProgress");
+    if(el)el.style.display="none";
+}
+const modelExportYield=()=>new Promise(resolve=>setTimeout(resolve,0));
 
-// Exportación progresiva: procesa el JSON por bloques pequeños para no bloquear Android WebView.
+// Emite JSON por fragmentos. Nunca crea una cadena JSON completa en memoria.
+async function writeModelJsonIncrementally(value,write,onProgress){
+    const encoder=new TextEncoder();
+    let buffer="",processed=0,lastUi=0;
+    const FLUSH_AT=256*1024;
+    async function push(text){
+        buffer+=text;
+        if(buffer.length>=FLUSH_AT){
+            await write(encoder.encode(buffer));
+            processed+=buffer.length; buffer="";
+            const now=Date.now();
+            if(now-lastUi>180){onProgress?.(processed);lastUi=now;await modelExportYield();}
+        }
+    }
+    async function visit(v){
+        if(v===null){await push("null");return;}
+        const type=typeof v;
+        if(type==="string"||type==="number"||type==="boolean"){
+            await push(Number.isFinite(v)||type!=="number"?JSON.stringify(v):"null");return;
+        }
+        if(type==="bigint") throw new Error("El modelo contiene un valor BigInt no exportable.");
+        if(type==="undefined"||type==="function"||type==="symbol") {await push("null");return;}
+        if(Array.isArray(v)){
+            await push("[");
+            for(let i=0;i<v.length;i++){if(i)await push(",");await visit(v[i]);}
+            await push("]");return;
+        }
+        if(typeof v==="object"){
+            if(v instanceof Date){await push(JSON.stringify(v.toJSON()));return;}
+            await push("{");
+            const keys=Object.keys(v);let first=true;
+            for(const key of keys){
+                const item=v[key];
+                if(item===undefined||typeof item==="function"||typeof item==="symbol")continue;
+                if(!first)await push(",");first=false;
+                await push(JSON.stringify(key)+":");await visit(item);
+            }
+            await push("}");return;
+        }
+        await push("null");
+    }
+    await visit(value);
+    if(buffer){await write(encoder.encode(buffer));processed+=buffer.length;buffer="";}
+    onProgress?.(processed);
+    return processed;
+}
+
 async function exportModelLibraryRecord(record){
-    if(!record || !record.root) throw new Error("El modelo no contiene datos para exportar.");
+    if(!record||!record.root)throw new Error("El modelo no contiene datos para exportar.");
     const safeName=(record.name||"modelo").replace(/[\\/:*?"<>|]+/g,"_").trim().slice(0,60)||"modelo";
     const fileName=safeName+".toastermodel.json";
     const payload={format:"ToasterModel",version:1,exportedAt:Date.now(),model:record};
+    let fileHandle=null,writable=null,bytes=0;
 
-    let overlay=document.getElementById("modelExportProgress");
-    if(!overlay){
-        overlay=document.createElement("div");
-        overlay.id="modelExportProgress";
-        overlay.innerHTML=`<div class="modelExportCard">
-            <div class="modelExportTitle">Exportando modelo</div>
-            <div class="modelExportName"></div>
-            <div class="modelExportTrack"><div class="modelExportFill"></div></div>
-            <div class="modelExportMeta"><span class="modelExportPercent">0%</span><span class="modelExportStage">Preparando...</span></div>
-            <div class="modelExportHint">Mantén la aplicación abierta mientras se genera el archivo.</div>
-        </div>`;
-        document.body.appendChild(overlay);
-        const style=document.createElement("style");
-        style.textContent=`#modelExportProgress{position:fixed;inset:0;z-index:1000000;background:#000b;display:none;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;font-family:Arial,sans-serif}
-        #modelExportProgress .modelExportCard{width:min(420px,100%);background:#202020;border:1px solid #444;border-radius:16px;padding:22px;box-sizing:border-box;box-shadow:0 12px 45px #0009}
-        #modelExportProgress .modelExportTitle{font-size:18px;font-weight:700;margin-bottom:8px}
-        #modelExportProgress .modelExportName{font-size:12px;color:#aaa;overflow-wrap:anywhere;margin-bottom:22px}
-        #modelExportProgress .modelExportTrack{height:10px;border-radius:20px;background:#383838;overflow:hidden}
-        #modelExportProgress .modelExportFill{height:100%;width:0%;background:#ff8a24;border-radius:20px;transition:width .15s linear}
-        #modelExportProgress .modelExportMeta{display:flex;justify-content:space-between;gap:12px;margin-top:10px;font-size:13px}
-        #modelExportProgress .modelExportPercent{font-weight:700;color:#ffad63;font-variant-numeric:tabular-nums}
-        #modelExportProgress .modelExportStage{color:#bbb;text-align:right}
-        #modelExportProgress .modelExportHint{font-size:11px;color:#888;line-height:1.5;margin-top:16px}`;
-        document.head.appendChild(style);
-    }
-    const fill=overlay.querySelector(".modelExportFill");
-    const percent=overlay.querySelector(".modelExportPercent");
-    const stage=overlay.querySelector(".modelExportStage");
-    overlay.querySelector(".modelExportName").textContent=fileName;
-    overlay.style.display="flex";
-    let lastShown=-1;
-    const updateProgress=(value,label)=>{
-        const p=Math.max(0,Math.min(100,Math.floor(value)));
-        if(p===lastShown && label===stage.textContent)return;
-        lastShown=p; fill.style.width=p+"%"; percent.textContent=p+"%"; stage.textContent=label;
-    };
-    const pause=()=>new Promise(resolve=>setTimeout(resolve,0));
-    try{
-        // Cuenta los valores primero para que el porcentaje represente el avance real.
-        updateProgress(1,"Analizando modelo...");
-        let total=0, scan=[{kind:"value",value:payload}];
-        while(scan.length){
-            const task=scan.pop();
-            if(task.kind==="arrayFrame"){
-                if(task.index<task.value.length){
-                    scan.push({kind:"arrayFrame",value:task.value,index:task.index+1});
-                    scan.push({kind:"value",value:task.value[task.index]});
-                }
-                continue;
-            }
-            if(task.kind==="objectFrame"){
-                if(task.index<task.keys.length){
-                    const key=task.keys[task.index];
-                    scan.push({kind:"objectFrame",value:task.value,keys:task.keys,index:task.index+1});
-                    scan.push({kind:"value",value:task.value[key]});
-                }
-                continue;
-            }
-            const value=task.value;
-            total++;
-            if(value && typeof value==="object"){
-                if(Array.isArray(value)) scan.push({kind:"arrayFrame",value,index:0});
-                else scan.push({kind:"objectFrame",value,keys:Object.keys(value),index:0});
-            }
-            if((total%12000)===0){
-                updateProgress(1+Math.min(18,total/Math.max(1,total+scan.length)*18),"Analizando geometría y materiales...");
-                await pause();
-            }
-        }
-        total=Math.max(1,total);
-        updateProgress(20,"Generando archivo por bloques...");
-
-        const parts=[];
-        let buffer="", processed=0, stack=[{kind:"value",value:payload}];
-        const flush=()=>{if(buffer){parts.push(buffer);buffer="";}};
-        const append=value=>{
-            buffer+=value;
-            if(buffer.length>=256*1024) flush();
-        };
-        while(stack.length){
-            const task=stack.pop();
-            if(task.kind==="raw"){append(task.value);continue;}
-            if(task.kind==="arrayFrame"){
-                const arr=task.value, i=task.index;
-                if(i>=arr.length){append("]");continue;}
-                if(i>0) append(",");
-                stack.push({kind:"arrayFrame",value:arr,index:i+1});
-                stack.push({kind:"value",value:arr[i]});
-                continue;
-            }
-            if(task.kind==="objectFrame"){
-                const obj=task.value, keys=task.keys, i=task.index;
-                if(i>=keys.length){append("}");continue;}
-                if(i>0) append(",");
-                const key=keys[i];
-                stack.push({kind:"objectFrame",value:obj,keys,index:i+1});
-                stack.push({kind:"value",value:obj[key]});
-                stack.push({kind:"raw",value:":"});
-                stack.push({kind:"raw",value:JSON.stringify(key)});
-                continue;
-            }
-            const value=task.value;
-            if(value===null || typeof value!=="object"){
-                append(JSON.stringify(value===undefined || typeof value==="function" || typeof value==="symbol" ? null : value));
-                processed++;
-            }else if(Array.isArray(value)){
-                append("[");
-                stack.push({kind:"arrayFrame",value,index:0});
-                processed++;
-            }else{
-                const keys=Object.keys(value).filter(key=>{
-                    const v=value[key];
-                    return typeof v!=="undefined" && typeof v!=="function" && typeof v!=="symbol";
-                });
-                append("{");
-                stack.push({kind:"objectFrame",value,keys,index:0});
-                processed++;
-            }
-            if((processed%1200)===0){
-                flush();
-                updateProgress(20+Math.min(72,processed/total*72),"Exportando datos del modelo...");
-                await pause();
-            }
-        }
-        flush();
-        updateProgress(94,"Preparando archivo...");
-        await pause();
-        const blob=new Blob(parts,{type:"application/json;charset=utf-8"});
-        parts.length=0;
-        updateProgress(97,"Archivo listo. Abriendo opciones de guardado...");
-        await pause();
-
+    // El selector debe abrirse directamente desde el toque del usuario.
+    if(typeof window.showSaveFilePicker==="function"){
         try{
-            if(typeof File==="function" && navigator.share && navigator.canShare){
-                const file=new File([blob],fileName,{type:"application/json"});
-                if(navigator.canShare({files:[file]})){
-                    overlay.style.display="none";
-                    await navigator.share({files:[file],title:fileName});
-                    return true;
-                }
-            }
+            fileHandle=await window.showSaveFilePicker({suggestedName:fileName,types:[{description:"Modelo Toaster1D",accept:{"application/json":[".json"]}}]});
+            writable=await fileHandle.createWritable();
         }catch(error){
-            if(error && error.name==="AbortError") return false;
-            console.warn("Compartir archivo no disponible; se usará descarga:",error);
+            if(error?.name==="AbortError")return false;
+            console.warn("Guardado directo no disponible; se usará descarga compatible:",error);
+            fileHandle=null;writable=null;
         }
-        let url=null,link=null;
+    }
+
+    if(writable){
         try{
-            url=URL.createObjectURL(blob);
-            link=document.createElement("a");
-            link.href=url; link.download=fileName; link.style.display="none";
-            document.body.appendChild(link); link.click();
-            updateProgress(100,"Descarga iniciada.");
-            await new Promise(resolve=>setTimeout(resolve,650));
+            updateModelExportProgress(1,"Escribiendo directamente en el dispositivo...","Modo de bajo consumo: no se crea un Blob gigante.");
+            bytes=await writeModelJsonIncrementally(payload,chunk=>writable.write(chunk),count=>{
+                const mb=(count/1048576).toFixed(1);
+                updateModelExportProgress(Math.min(95,5+Math.log2(count/1048576+1)*12),"Exportando modelo...",mb+" MB procesados · escritura directa");
+            });
+            updateModelExportProgress(98,"Finalizando archivo...","Guardando los últimos datos.");
+            await writable.close();writable=null;
+            updateModelExportProgress(100,"Exportación completada",(bytes/1048576).toFixed(1)+" MB escritos en el dispositivo.");
             return true;
         }catch(error){
-            console.error("Error iniciando descarga del modelo:",error);
-            throw new Error("Android no pudo iniciar la descarga. Comprueba los permisos de almacenamiento.");
-        }finally{
-            link?.remove();
-            if(url) setTimeout(()=>URL.revokeObjectURL(url),30000);
+            try{await writable.abort();}catch(_){}
+            console.error("Error escribiendo el modelo:",error);
+            throw new Error("No se pudo escribir el archivo. Comprueba el espacio disponible e inténtalo nuevamente.");
         }
-    }catch(error){
-        console.error("Error preparando el modelo:",error);
-        throw error instanceof Error ? error : new Error("No se pudo exportar el modelo.");
-    }finally{
-        overlay.style.display="none";
     }
+
+    // Compatibilidad con Appilix/WebView sin selector de archivos: generar
+    // fragmentos JSON progresivamente y crear el Blob una sola vez al final.
+    // Se evita el pico adicional de JSON.stringify() + Blob([jsonText]).
+    const chunks=[];
+    updateModelExportProgress(1,"Preparando exportación compatible...","El WebView no ofrece escritura directa; preparando la descarga.");
+    try{
+        bytes=await writeModelJsonIncrementally(payload,chunk=>{chunks.push(chunk);},count=>{
+            const mb=(count/1048576).toFixed(1);
+            updateModelExportProgress(Math.min(92,3+Math.log2(count/1048576+1)*11),"Procesando modelo...",mb+" MB preparados");
+        });
+        updateModelExportProgress(95,"Creando archivo descargable...","Preparando la descarga de Appilix.");
+        const blob=new Blob(chunks,{type:"application/json;charset=utf-8"});
+        chunks.length=0;
+        updateModelExportProgress(98,"Iniciando descarga...",(bytes/1048576).toFixed(1)+" MB · no cierres la aplicación.");
+        const url=URL.createObjectURL(blob);
+        const link=document.createElement("a");
+        link.href=url;link.download=fileName;link.style.display="none";
+        document.body.appendChild(link);link.click();
+        setTimeout(()=>{link.remove();URL.revokeObjectURL(url);},120000);
+        updateModelExportProgress(100,"Descarga solicitada", "Si Appilix muestra su gestor de descargas, espera a que termine antes de cerrar la app.");
+        return true;
+    }catch(error){
+        chunks.length=0;
+        console.error("Error durante la exportación incremental:",error);
+        throw error instanceof Error?error:new Error("No se pudo exportar el modelo.");
+    }
+}
+async function importModelLibraryFile(file){
+    if(!file) return null;
+    let data;
+    try{data=JSON.parse(await file.text());}
+    catch(_){throw new Error("El archivo no contiene un JSON válido.");}
+    const record=data?.format==="ToasterModel"?data.model:data?.model||data;
+    if(!record || !record.root || typeof record.root!=="object")
+        throw new Error("El archivo no es un modelo válido de Toaster.");
+    // Normalizar tipos de geometría exportados por GLTF u otras extensiones.
+    // Las geometrías BufferGeometry son portables entre ObjectLoader/GLTFLoader.
+    const normalizedRoot = normalizeSerializedBufferGeometries(JSON.parse(JSON.stringify(record.root)));
+    try{new THREE.ObjectLoader().parse(normalizedRoot);}
+    catch(error){
+        console.warn("Modelo incompatible con ObjectLoader:",error);
+        throw new Error("No se pudo leer la escena del modelo. Vuelve a importar el GLTF original y guárdalo nuevamente.");
+    }
+    const imported={
+        id:(crypto.randomUUID?crypto.randomUUID():"model-"+Date.now()+"-"+Math.random().toString(16).slice(2)),
+        name:String(record.name||file.name.replace(/\.(toastermodel\.)?json$/i,"")||"Modelo importado").slice(0,60),
+        updatedAt:Date.now(),root:normalizedRoot,rootUuid:record.rootUuid||null,
+        targetUuid:record.targetUuid||record.rootUuid||null,
+        nodeSystem:record.nodeSystem||null,
+        rigDrivers:Array.isArray(record.rigDrivers)?record.rigDrivers:[]
+    };
+    await putModelLibraryRecord(imported);
+    return imported;
 }
 
 async function refreshModelLibraryList(){
@@ -17321,9 +17313,11 @@ async function refreshModelLibraryList(){
             exportBtn.onclick=async()=>{
                 exportBtn.disabled=true;
                 modelLibraryStatus.textContent="Preparando exportación...";
+                ensureModelExportProgress();
                 try{
                     const exported=await exportModelLibraryRecord(record);
-                    modelLibraryStatus.textContent=exported?"Exportación preparada. Elige dónde guardar o compartir el archivo.":"Exportación cancelada.";
+                    modelLibraryStatus.textContent=exported?"Exportación finalizada o enviada al gestor de descargas.":"Exportación cancelada.";
+                    if(!exported)hideModelExportProgress();
                 }catch(e){
                     console.error("Exportación de modelo fallida:",e);
                     modelLibraryStatus.textContent=e.message||"No se pudo exportar.";
