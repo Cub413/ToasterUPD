@@ -1,0 +1,595 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#070a10">
+<title>Toaster 3D</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #070a10;
+    font-family: Inter, Arial, sans-serif;
+}
+
+/* Aplicación */
+#app {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: none;
+    background: #080a0e;
+}
+
+/* Pantalla de inicio */
+#loading {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background:
+        radial-gradient(ellipse at 50% 42%,
+        #132a48 0%,
+        #0b1423 35%,
+        #070a10 75%);
+    transition: opacity 1.2s ease, visibility 1.2s;
+}
+
+#loading.hide {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+/* Luces ambientales */
+.ambient {
+    position: absolute;
+    width: 400px;
+    height: 400px;
+    border-radius: 50%;
+    filter: blur(110px);
+    opacity: .20;
+    pointer-events: none;
+    animation: ambientMove 8s ease-in-out infinite alternate;
+}
+
+.ambient.one {
+    background: #087cff;
+    top: -180px;
+    left: -120px;
+}
+
+.ambient.two {
+    background: #00d9ff;
+    bottom: -230px;
+    right: -120px;
+    animation-delay: -4s;
+}
+
+@keyframes ambientMove {
+    from { transform: translate(0, 0); }
+    to { transform: translate(100px, 60px); }
+}
+
+/* Cuadrícula de fondo */
+.grid {
+    position: absolute;
+    inset: 0;
+    opacity: .10;
+    background-image:
+        linear-gradient(#5e9bd8 1px, transparent 1px),
+        linear-gradient(90deg, #5e9bd8 1px, transparent 1px);
+    background-size: 65px 65px;
+    mask-image: radial-gradient(ellipse, black, transparent 75%);
+}
+
+/* Partículas */
+.particles {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.particle {
+    position: absolute;
+    width: 3px;
+    height: 3px;
+    background: #7bcaff;
+    border-radius: 50%;
+    box-shadow: 0 0 12px #269cff;
+    opacity: 0;
+    animation: particleFloat 8s linear infinite;
+}
+
+@keyframes particleFloat {
+    0% {
+        transform: translateY(30px);
+        opacity: 0;
+    }
+    20% { opacity: .7; }
+    80% { opacity: .5; }
+    100% {
+        transform: translateY(-180px);
+        opacity: 0;
+    }
+}
+
+/* Contenido */
+.content {
+    position: relative;
+    z-index: 2;
+    width: min(390px, 85%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+/* Logo */
+.logo-container {
+    width: 150px;
+    height: 150px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+    margin-bottom: 30px;
+}
+
+.logo-ring {
+    position: absolute;
+    inset: 0;
+    border: 1px solid #4b9cff38;
+    border-radius: 36px;
+    transform: rotate(45deg) scale(.78);
+    animation: ringPulse 3s ease-in-out infinite;
+}
+
+.logo-ring::before {
+    content: "";
+    position: absolute;
+    inset: 10px;
+    border: 1px solid #69caff25;
+    border-radius: 28px;
+}
+
+@keyframes ringPulse {
+    0%, 100% {
+        transform: rotate(45deg) scale(.78);
+        opacity: .5;
+    }
+    50% {
+        transform: rotate(45deg) scale(.92);
+        opacity: 1;
+    }
+}
+
+#logo {
+    width: 105px;
+    height: 105px;
+    object-fit: contain;
+    position: relative;
+    z-index: 2;
+    filter:
+        drop-shadow(0 0 12px #168fff66)
+        drop-shadow(0 0 35px #087bff55);
+    animation: logoFloat 3s ease-in-out infinite;
+}
+
+@keyframes logoFloat {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-9px) scale(1.035); }
+}
+
+/* Nombre */
+.brand {
+    color: #fff;
+    font-size: 27px;
+    font-weight: 800;
+    letter-spacing: 5px;
+    text-align: center;
+}
+
+.brand span {
+    color: #5bbaff;
+}
+
+.subtitle {
+    color: #71849c;
+    font-size: 10px;
+    letter-spacing: 4px;
+    margin-top: 10px;
+    margin-bottom: 55px;
+}
+
+/* Estado */
+.status-row {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+#status {
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    color: #a9c3df;
+}
+
+#percentage {
+    color: white;
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Barra */
+.progress-container {
+    width: 100%;
+    height: 5px;
+    background: #1a2636;
+    border-radius: 20px;
+    overflow: hidden;
+    position: relative;
+}
+
+#progress {
+    width: 0%;
+    height: 100%;
+    border-radius: 20px;
+    background: linear-gradient(
+        90deg,
+        #1677ff,
+        #36caff,
+        #b2eaff
+    );
+    box-shadow: 0 0 15px #209bff;
+    transition: width .15s linear;
+    position: relative;
+}
+
+#progress::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 30px;
+    height: 100%;
+    background: white;
+    filter: blur(6px);
+}
+
+/* Texto inferior */
+.loading-info {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    margin-top: 15px;
+}
+
+.loading-info span {
+    color: #52657c;
+    font-size: 9px;
+    letter-spacing: 1px;
+}
+
+/* Botón fullscreen */
+#fullscreenBtn {
+    position: fixed;
+    bottom: 35px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #ffffff09;
+    border: 1px solid #ffffff20;
+    color: #d5e8ff;
+    padding: 13px 23px;
+    border-radius: 12px;
+    font-size: 11px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    backdrop-filter: blur(15px);
+    transition: .3s;
+    white-space: nowrap;
+}
+
+#fullscreenBtn:hover {
+    background: #258cff25;
+    border-color: #4aaaff;
+}
+
+/* Línea decorativa */
+.bottom-line {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 2px;
+    width: 100%;
+    background: linear-gradient(
+        90deg,
+        transparent,
+        #258cff,
+        #7ceaff,
+        transparent
+    );
+    opacity: .5;
+}
+
+@media(max-height: 550px) {
+    .logo-container {
+        width: 95px;
+        height: 95px;
+        margin-bottom: 15px;
+    }
+
+    #logo {
+        width: 70px;
+        height: 70px;
+    }
+
+    .subtitle {
+        margin-bottom: 25px;
+    }
+
+    #fullscreenBtn {
+        bottom: 12px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<!-- Aplicación cargada en segundo plano -->
+<iframe
+    id="app"
+    src="https://toaster1d.bonto.page/"
+    title="Toaster 3D"
+    allow="fullscreen; autoplay; camera; microphone"
+></iframe>
+
+<!-- Pantalla de carga -->
+<div id="loading">
+
+    <div class="ambient one"></div>
+    <div class="ambient two"></div>
+    <div class="grid"></div>
+
+    <div class="particles" id="particles"></div>
+
+    <div class="content">
+
+        <div class="logo-container">
+            <div class="logo-ring"></div>
+
+            <img
+                id="logo"
+                src="https://raw.githubusercontent.com/Cub413/ToasterUPD/135cb7889d956f800a50491aca2e1b6af413f32b/archivos/iconT.png"
+                alt="Toaster Logo"
+            >
+        </div>
+
+        <div class="brand">
+            TOASTER<span>3D</span>
+        </div>
+
+        <div class="subtitle">
+            CREATIVE 3D ENVIRONMENT
+        </div>
+
+        <div class="status-row">
+            <span id="status">INICIALIZANDO SISTEMA</span>
+            <span id="percentage">0%</span>
+        </div>
+
+        <div class="progress-container">
+            <div id="progress"></div>
+        </div>
+
+        <div class="loading-info">
+            <span id="loadingDetail">PREPARANDO ENTORNO</span>
+            <span>TOASTER ENGINE</span>
+        </div>
+
+    </div>
+
+    <button id="fullscreenBtn">
+        ⛶ &nbsp; ENTRAR EN PANTALLA COMPLETA
+    </button>
+
+    <div class="bottom-line"></div>
+
+</div>
+
+<script>
+
+// =====================================
+// CONFIGURACIÓN
+// =====================================
+
+const MIN_TIME = 10000;
+const MAX_TIME = 30000;
+
+const duration =
+    MIN_TIME + Math.random() * (MAX_TIME - MIN_TIME);
+
+// =====================================
+// ELEMENTOS
+// =====================================
+
+const loading = document.getElementById("loading");
+const progress = document.getElementById("progress");
+const percentage = document.getElementById("percentage");
+const status = document.getElementById("status");
+const detail = document.getElementById("loadingDetail");
+const iframe = document.getElementById("app");
+
+let startTime = performance.now();
+let appLoaded = false;
+let finished = false;
+
+// =====================================
+// PARTÍCULAS
+// =====================================
+
+const particles = document.getElementById("particles");
+
+for (let i = 0; i < 30; i++) {
+
+    const p = document.createElement("div");
+
+    p.className = "particle";
+    p.style.left = Math.random() * 100 + "%";
+    p.style.top = (40 + Math.random() * 60) + "%";
+    p.style.animationDelay = Math.random() * 8 + "s";
+    p.style.animationDuration = (5 + Math.random() * 8) + "s";
+
+    particles.appendChild(p);
+}
+
+// =====================================
+// DETECTAR CARGA DE LA APLICACIÓN
+// =====================================
+
+iframe.addEventListener("load", () => {
+    appLoaded = true;
+});
+
+// =====================================
+// FULLSCREEN
+// =====================================
+
+document.getElementById("fullscreenBtn")
+.addEventListener("click", async () => {
+
+    try {
+
+        if (!document.fullscreenElement) {
+            await document.documentElement.requestFullscreen();
+        }
+
+    } catch (e) {
+        console.log("Fullscreen no disponible:", e);
+    }
+
+    document.getElementById("fullscreenBtn").style.display = "none";
+
+});
+
+// =====================================
+// MENSAJES DE CARGA
+// =====================================
+
+function updateStatus(value) {
+
+    if (value < 20) {
+        status.textContent = "INICIALIZANDO SISTEMA";
+        detail.textContent = "INICIANDO COMPONENTES";
+    }
+    else if (value < 45) {
+        status.textContent = "CARGANDO RECURSOS";
+        detail.textContent = "PREPARANDO ENTORNO";
+    }
+    else if (value < 70) {
+        status.textContent = "PREPARANDO ESCENA";
+        detail.textContent = "INICIALIZANDO MOTOR 3D";
+    }
+    else if (value < 90) {
+        status.textContent = "OPTIMIZANDO ENTORNO";
+        detail.textContent = "CASI TERMINADO";
+    }
+    else {
+        status.textContent = "FINALIZANDO";
+        detail.textContent = "ESPERANDO APLICACIÓN";
+    }
+
+}
+
+// =====================================
+// ANIMACIÓN DE CARGA
+// =====================================
+
+function animate(now) {
+
+    if (finished) return;
+
+    const elapsed = now - startTime;
+
+    // Progreso temporal hasta el 95%
+    const timeProgress = Math.min(
+        elapsed / duration,
+        1
+    );
+
+    let value = Math.min(timeProgress * 95, 95);
+
+    // Solo finalizar cuando se cumpla el tiempo
+    // y el iframe haya emitido su evento load.
+    if (timeProgress >= 1 && appLoaded) {
+        value = 100;
+    }
+
+    progress.style.width = value + "%";
+    percentage.textContent = Math.floor(value) + "%";
+
+    updateStatus(value);
+
+    if (value >= 100) {
+        finishLoading();
+        return;
+    }
+
+    if (timeProgress >= 1 && !appLoaded) {
+        status.textContent = "CARGANDO APLICACIÓN";
+        detail.textContent = "CONECTANDO CON TOASTER";
+    }
+
+    requestAnimationFrame(animate);
+
+}
+
+// =====================================
+// FINALIZAR
+// =====================================
+
+function finishLoading() {
+
+    if (finished) return;
+
+    finished = true;
+
+    progress.style.width = "100%";
+    percentage.textContent = "100%";
+    status.textContent = "BIENVENIDO";
+    detail.textContent = "TOASTER 3D READY";
+
+    setTimeout(() => {
+        loading.classList.add("hide");
+    }, 700);
+
+}
+
+// =====================================
+// INICIAR
+// =====================================
+
+requestAnimationFrame(animate);
+
+</script>
+
+</body>
+</html>
