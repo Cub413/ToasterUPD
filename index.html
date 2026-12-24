@@ -2494,6 +2494,22 @@ height:260px;
     cursor:pointer;
 }
 
+#scriptManager{border-top:1px solid #333;background:#181818;padding:8px;flex-shrink:0}
+#projectScriptsList{max-height:180px;overflow:auto}
+#scriptEditor{height:100px;min-height:70px;max-height:none;overflow-y:hidden;flex:0 0 auto;resize:none}
+#scriptPanel{overflow-y:auto;max-height:85vh}
+#scriptEditor{width:100%;box-sizing:border-box}
+.scriptManagerHead button{background:#343434;color:#fff;border:0;border-radius:6px;padding:7px 10px;cursor:pointer}
+.scriptManagerHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px;font-size:12px}
+.scriptManagerHead button,.scriptRow button{background:#343434;color:#fff;border:0;border-radius:6px;padding:6px 9px;cursor:pointer}
+#projectScriptsList{display:flex;flex-direction:column;gap:5px}
+.scriptRow{display:flex;align-items:center;gap:5px;background:#252525;border-radius:7px;padding:5px}
+.scriptRow .scriptLoad{flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:transparent;color:#ddd;border:0;padding:5px}
+.scriptRow.active{outline:1px solid #777}
+.scriptRow .scriptDelete{color:#ff7777}
+#scriptActions{display:flex;gap:7px}
+#scriptActions button{flex:1}
+#clearScriptBtn{background:#343434;color:#fff;border:0;border-radius:8px;height:34px}
 #scriptEditor{
     min-height:70px;
 
@@ -3930,7 +3946,7 @@ input, textarea, button, select{
         <img src="archivos/toastertext.png">
       </div>
 
-<div class="version2" id="appVersion">v 1.08.02</div>
+<div class="version2" id="appVersion">v 1.08.06</div>
 
 <div id="updateModal" class="updateModal hidden">
     <div class="updateBox">
@@ -4580,60 +4596,20 @@ box-shadow:0 4px 12px rgba(0,0,0,.35);
 
     <div id="scriptActions">
 
-        <button id="runScriptBtn">
-            Ejecutar
-        </button>
+        <button id="runScriptBtn">Ejecutar</button>
+        <button id="clearScriptBtn" type="button">Vaciar área</button>
 
     </div>
 
-    <!-- HELP -->
-
-    <div id="scriptHelp">
-
-<div class="scriptHelpTitle">
-    selectedObject
-</div>
-
-<pre>
-selectedObject.position.x += 1;
-selectedObject.rotation.y += 0.5;
-</pre>
-
-<div class="scriptHelpTitle">
-    scene
-</div>
-
-<pre>
-scene.background =
-new THREE.Color(0xff0000);
-</pre>
-
-<div class="scriptHelpTitle">
-    transformControls
-</div>
-
-<pre>
-transform.setMode("rotate");
-</pre>
-
-<div class="scriptHelpTitle">
-    crear objeto
-</div>
-
-<pre>
-const cube =
-new THREE.Mesh(
-    new THREE.BoxGeometry(),
-    new THREE.MeshStandardMaterial()
-);
-
-scene.add(cube);
-</pre>
-
+    <div id="scriptManager">
+        <div class="scriptManagerHead">
+            <button id="toggleProjectScriptsBtn" type="button">☰ Lista de scripts</button>
+            <button id="newProjectScriptBtn" type="button">＋ Nuevo</button>
+        </div>
+        <div id="projectScriptsList" style="display:none"></div>
     </div>
-
 </div>
-    <div id="lookConstraintPanel">
+        <div id="lookConstraintPanel">
 
     <div id="lookConstraintHeader">
 <button id="closeLookPanelBtn">
@@ -13206,6 +13182,42 @@ document.getElementById(
     "closeScriptPanel"
 );
 
+// Scripts independientes guardados dentro de cada proyecto.
+let projectScripts=[];
+let activeScriptId=null;
+function newScriptId(){return (crypto.randomUUID&&crypto.randomUUID())||("script-"+Date.now()+"-"+Math.random().toString(36).slice(2));}
+function syncActiveScriptCode(){
+    const current=projectScripts.find(item=>item.id===activeScriptId);
+    if(current) current.code=scriptEditor.value;
+}
+function renderProjectScripts(){
+    const list=document.getElementById("projectScriptsList");
+    if(!list)return;
+    list.replaceChildren();
+    projectScripts.forEach(item=>{
+        const row=document.createElement("div");
+        row.className="scriptRow"+(item.id===activeScriptId?" active":"");
+        const load=document.createElement("button");
+        load.type="button";load.className="scriptLoad";load.textContent=item.name||"Script";
+        load.onclick=()=>{syncActiveScriptCode();activeScriptId=item.id;scriptEditor.value=item.code||"";renderProjectScripts();};
+        const del=document.createElement("button");
+        del.type="button";del.className="scriptDelete";del.textContent="Eliminar";
+        del.onclick=()=>{
+            if(!confirm("¿Eliminar este script?"))return;
+            projectScripts=projectScripts.filter(script=>script.id!==item.id);
+            if(activeScriptId===item.id){activeScriptId=projectScripts[0]?.id||null;scriptEditor.value=projectScripts.find(script=>script.id===activeScriptId)?.code||"";}
+            renderProjectScripts();scheduleProjectAutosave?.();
+        };
+        row.append(load,del);list.append(row);
+    });
+}
+function restoreProjectScripts(scripts,selectedId){
+    projectScripts=Array.isArray(scripts)?scripts.map(item=>({id:String(item.id||newScriptId()),name:String(item.name||"Script"),code:String(item.code||""),runOnLoad:!!item.runOnLoad})):[];
+    activeScriptId=projectScripts.some(item=>item.id===selectedId)?selectedId:(projectScripts[0]?.id||null);
+    scriptEditor.value=projectScripts.find(item=>item.id===activeScriptId)?.code||"";
+    fitScriptEditor();
+    renderProjectScripts();
+}
 const runScriptBtn =
 document.getElementById(
     "runScriptBtn"
@@ -13215,6 +13227,28 @@ const scriptEditor =
 document.getElementById(
     "scriptEditor"
 );
+function fitScriptEditor(){
+    if(!scriptEditor)return;
+    scriptEditor.style.height="auto";
+    scriptEditor.style.height=Math.max(100,scriptEditor.scrollHeight)+"px";
+}
+if(!projectScripts.length)restoreProjectScripts([{id:newScriptId(),name:"Script 1",code:""}],null);
+document.getElementById("newProjectScriptBtn")?.addEventListener("click",()=>{
+    syncActiveScriptCode();
+    const item={id:newScriptId(),name:"Script "+(projectScripts.length+1),code:"",runOnLoad:false};
+    projectScripts.push(item);activeScriptId=item.id;scriptEditor.value="";fitScriptEditor();renderProjectScripts();scriptEditor.focus();scheduleProjectAutosave?.();
+});
+document.getElementById("clearScriptBtn")?.addEventListener("click",()=>{
+    scriptEditor.value="";fitScriptEditor();syncActiveScriptCode();scheduleProjectAutosave?.();scriptEditor.focus();
+});
+scriptEditor.addEventListener("input",()=>{fitScriptEditor();syncActiveScriptCode();scheduleProjectAutosave?.();});
+document.getElementById("toggleProjectScriptsBtn")?.addEventListener("click",()=>{
+    const list=document.getElementById("projectScriptsList");
+    const opening=list.style.display==="none";
+    list.style.display=opening?"flex":"none";
+    if(opening)renderProjectScripts();
+});
+
 
 /* ABRIR PANEL */
 
@@ -13268,7 +13302,6 @@ runScriptBtn.onclick =
         );
 
         fn(
-
             scene,
             camera,
             renderer,
@@ -13277,9 +13310,12 @@ runScriptBtn.onclick =
             transform
         );
 
-        console.log(
-            "Script ejecutado"
-        );
+        syncActiveScriptCode();
+        const executedScript=projectScripts.find(item=>item.id===activeScriptId);
+        if(executedScript) executedScript.runOnLoad=true;
+        renderProjectScripts();
+        scheduleProjectAutosave?.();
+        console.log("Script ejecutado y guardado para este proyecto.");
 
     }catch(err){
 
@@ -17268,6 +17304,7 @@ function restoreSceneSettings(settings){
 }
 
 function buildProjectSnapshot(name,id,rootDataOverride=null){
+    if(typeof syncActiveScriptCode==="function")syncActiveScriptCode();
     const collected = getProjectRootsAndLinks();
     // rootDataOverride contiene el último estado guardado más las raíces cambiadas.
     const rootData = rootDataOverride || collected.roots.map(root=>serializeProjectRoot(root));
@@ -17277,6 +17314,8 @@ function buildProjectSnapshot(name,id,rootDataOverride=null){
         name,
         updatedAt:Date.now(),
         version:1,
+        scripts:projectScripts.map(item=>({id:item.id,name:item.name,code:item.code,runOnLoad:!!item.runOnLoad})),
+        activeScriptId,
         roots:rootData,
         objectUuids:objects.filter(Boolean).map(object=>object.uuid),
         links:collected.links,
@@ -17360,6 +17399,7 @@ async function listSavedProjects(){
 }
 
 async function saveNamedProject(name){
+    syncActiveScriptCode?.();
     await projectSkyboxReadPromise;
     const cleanName = String(name || "").trim().slice(0,60);
     if(!cleanName) throw new Error("Escribe un nombre para el proyecto.");
@@ -17429,6 +17469,7 @@ async function performAutosave(force=false){
         // scheduleProjectAutosave habrá vuelto a marcarlos.
         dirtyIds.forEach(id=>autosaveDirtyRootUuids.delete(id));
         const orderedRoots=collected.roots.map(root=>nextRoots.get(root.uuid)).filter(Boolean);
+        syncActiveScriptCode?.();
         const record=buildProjectSnapshot(activeProjectName,AUTOSAVE_PROJECT_ID,orderedRoots);
         await putProjectRecord(record);
         autosaveCachedRoots=nextRoots;
@@ -17613,6 +17654,18 @@ async function loadProjectRecord(record){
     if(record.nodeSystem) restoreNodeSystem(record.nodeSystem, uuidMap);
     restoreRigDrivers(record.rigDrivers || [], uuidMap);
     if(typeof setViewportMode === "function") setViewportMode(viewportMode || record.sceneSettings?.viewportMode || "solid");
+    restoreProjectScripts(record.scripts || [],record.activeScriptId || null);
+    // Los scripts ejecutados explícitamente se repiten al abrir este proyecto.
+    // Se ejecutan después de reconstruir por completo la escena.
+    const scriptsToRunOnLoad=projectScripts.filter(item=>item.runOnLoad && item.code.trim());
+    for(const savedScript of scriptsToRunOnLoad){
+        try{
+            const fn=new Function("scene","camera","renderer","THREE","selectedObject","transform",savedScript.code);
+            fn(scene,camera,renderer,THREE,window.selected,transform);
+        }catch(error){
+            console.error("Error al restaurar el script "+savedScript.name,error);
+        }
+    }
     activeProjectId = record.id === AUTOSAVE_PROJECT_ID ? null : record.id;
     activeProjectName = record.name || "Proyecto sin título";
     // El proyecto recién cargado pasa a ser la nueva base del autoguardado incremental.
@@ -18823,22 +18876,52 @@ function updateSystemMaterialUI(){
 document.getElementById("toggleSystemMaterial").onclick=()=>{
  const o=typeof getSelectedObject==="function"?getSelectedObject():selected;
  if(!o){document.getElementById("systemMaterialStatus").textContent="Primero selecciona un objeto.";return;}
- o.userData=o.userData||{};o.userData.systemMaterial=!o.userData.systemMaterial;
- o.userData.editorOnly=!!o.userData.systemMaterial;
- scheduleProjectAutosave?.();updateSystemMaterialUI();
+ o.userData=o.userData||{};
+ const enable=!o.userData.systemMaterial;
+
+ // Material del sistema afecta EXCLUSIVAMENTE al objeto seleccionado.
+ // Limpia las marcas heredadas de versiones anteriores en sus descendientes.
+ o.traverse(child=>{
+  if(child===o)return;
+  child.userData=child.userData||{};
+  if(child.userData.systemMaterialParent===o.uuid){
+   delete child.userData.systemMaterialParent;
+   delete child.userData.systemMaterialDescendant;
+   child.userData.editorOnly=false;
+  }
+ });
+
+ if(enable){
+  o.userData.systemMaterial=true;
+  o.userData.editorOnly=true;
+ }else{
+  delete o.userData.systemMaterial;
+  o.userData.editorOnly=false;
+ }
+ scheduleProjectAutosave?.();
+ updateSystemMaterialUI();
 };
+
 const _systemRender=renderer.render.bind(renderer);
-// Igual que los helpers/huesos del editor: visible en viewport, invisible SOLO al renderizar.
+// Oculta únicamente los objetos marcados como Material del sistema.
+// No recorre ni modifica la visibilidad de sus hijos, nietos, padres o hermanos.
 renderer.render=function(sceneArg,cameraArg){
  const hidden=[];
- const finalRender=sceneArg===scene && (viewportMode==="render" || window.__toasterFinalCapture===true);
- if(finalRender){
-  scene.traverse(o=>{
-   if(o.userData?.systemMaterial && o.visible){hidden.push([o,o.visible]);o.visible=false;}
+ const finalRender=(viewportMode==="render" || window.__toasterFinalCapture===true || window.__isFinalRender===true);
+ if(finalRender && sceneArg && typeof sceneArg.traverse==="function"){
+  sceneArg.traverse(node=>{
+   if(node.userData?.systemMaterial && node.visible){
+    hidden.push([node,node.visible]);
+    node.visible=false;
+   }
   });
  }
  try{return _systemRender(sceneArg,cameraArg);}
- finally{hidden.forEach(([o,v])=>o.visible=v);}
+ finally{
+  for(let i=hidden.length-1;i>=0;i--){
+   hidden[i][0].visible=hidden[i][1];
+  }
+ }
 };
 // IK CCD configurable por selección de huesos. Los datos se guardan en userData del hueso raíz.
 const ikPanel=document.getElementById("customIKPanel");
