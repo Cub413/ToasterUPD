@@ -3816,10 +3816,106 @@ input, textarea, button, select{
     background: #254b3b;
     border-color: #45b982;
 }
+
+
+
+#paintStudio{position:fixed;z-index:1000000;left:50%;top:50%;transform:translate(-50%,-50%);width:min(900px,96vw);height:min(620px,92vh);background:#17191d;border:1px solid #454b55;border-radius:10px;box-shadow:0 18px 70px #000b;display:none;flex-direction:column;overflow:hidden;color:#eee;font:12px Arial,sans-serif}
+#paintStudio.psFullscreen{left:0!important;top:0!important;transform:none!important;width:100vw!important;height:100dvh!important;max-width:none!important;border-radius:0}
+#paintStudio .psHead{height:36px;min-height:36px;background:#242830;display:flex;align-items:center;justify-content:space-between;padding:0 9px;cursor:move;border-bottom:1px solid #3b414b;font-weight:bold}
+#paintStudio button,#paintStudio select{background:#303741;color:#fff;border:1px solid #4b5563;border-radius:5px;padding:5px 7px;font-size:11px;cursor:pointer;max-width:100%}
+#paintStudio button:active{background:#465365}
+#paintStudio .psTools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 8px;border-bottom:1px solid #343a44;background:#1d2127;overflow:auto;flex-shrink:0}
+#paintStudio label{display:flex;gap:4px;align-items:center;color:#cbd0d8;white-space:nowrap}
+#paintStudio input[type=range]{width:76px;accent-color:#55aaff}
+#paintStudio input[type=color]{width:30px;height:25px;border:0;background:none;padding:0}
+#paintStudio .psBody{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:8px;padding:8px;min-height:0;flex:1;overflow:hidden}
+#paintStudio .psUvWrap{min-width:0;min-height:0;display:flex;flex-direction:column;gap:5px}
+#paintStudio #paintUVCanvas{width:100%;height:100%;min-height:0;object-fit:contain;background-color:#f1f1f1;background-image:linear-gradient(45deg,#ddd 25%,transparent 25%),linear-gradient(-45deg,#ddd 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#ddd 75%),linear-gradient(-45deg,transparent 75%,#ddd 75%);background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0;touch-action:none;cursor:crosshair;border:1px solid #59616d;border-radius:5px}
+#paintStudio .psSide{display:flex;flex-direction:column;gap:6px;overflow:auto;min-width:0;min-height:0}
+#paintStudio .psPreview{background:#252a32;border:1px solid #414955;border-radius:6px;padding:6px;color:#aeb7c4;line-height:1.3;min-width:0}
+#paintStudio #paint3DPreview{display:block;width:100%;height:190px;max-height:32vh;background:#111820;border-radius:4px;margin-top:5px;touch-action:none}
+#paintStudio .psBody{grid-template-columns:minmax(0,1fr)}#paintStudio .psSide{display:flex;flex-direction:column;min-height:0}#paintStudio .psSide>.psPreview:first-child{flex:1;min-height:0}#paintStudio #paint3DPreview{width:100%;height:100%;min-height:240px;max-height:none;touch-action:none;cursor:crosshair}
+#paintStudio .psHint{font-size:10px;color:#9ba5b3;line-height:1.35}
+#paintStudio .psFooter{padding:5px 8px;background:#20242b;border-top:1px solid #343a44;color:#aeb7c4;font-size:10px;flex-shrink:0}
+@media(max-width:650px) and (orientation:portrait){#paintStudio{width:96vw;height:94dvh}#paintStudio .psBody{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr)}#paintStudio .psSide{display:flex;flex-direction:column;overflow:hidden;max-height:none}#paintStudio .psPreview:first-child{flex:1;min-height:0}#paintStudio #paint3DPreview{height:100%;min-height:240px;max-height:none}}
+@media(max-height:520px) and (orientation:landscape){#paintStudio{width:98vw;height:96dvh;border-radius:6px}#paintStudio .psHead{height:30px;min-height:30px}#paintStudio .psTools{padding:3px 6px;gap:4px}#paintStudio .psBody{grid-template-columns:minmax(0,1fr) 165px;padding:5px;gap:5px}#paintStudio .psSide{gap:4px}#paintStudio #paint3DPreview{height:125px;max-height:28vh}#paintStudio .psFooter{display:none}}
+
+
+#paintStudio #paintPreviewPanel{position:relative}
+#paintStudio #paintPreviewFullscreenControls{display:none}
+#paintStudio .psPreviewFullscreen #paintPreviewFullscreenControls,
+#paintStudio .psPreview:fullscreen #paintPreviewFullscreenControls{
+ display:flex;position:absolute;z-index:20;top:10px;right:10px;gap:8px;
+ padding:7px;background:#17191ddd;border:1px solid #59616d;border-radius:9px;
+}
+#paintStudio #paintPreviewFullscreenControls button{font-size:13px;padding:9px 12px;box-shadow:0 2px 8px #0008}
+#paintStudio #paint3DPreview{touch-action:none}
+/* Responsive Paint Studio: the 3D preview always gets the available space. */
+#paintStudio .psBody{display:flex;flex:1;min-height:0;overflow:hidden;padding:6px;gap:0}
+#paintStudio .psSide{display:flex;flex:1;min-width:0;min-height:0;overflow:hidden;gap:5px}
+#paintStudio .psSide>.psPreview:first-child{display:flex;flex:1 1 auto;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+#paintStudio #paint3DPreview{display:block;flex:1 1 auto;width:100%;height:100%;min-height:0;max-height:none;margin-top:4px}
+#paintStudio .psSide>.psPreview:nth-child(2){flex:0 0 auto;padding:5px}
+#paintStudio .psSide>.psPreview:nth-child(2) .psHint{margin-top:3px!important}
+#paintStudio .psActions{display:flex;flex:0 0 auto;gap:5px}
+#paintStudio .psActions button{flex:1}
+#paintStudio .psFooter{flex:0 0 auto}
+#paintStudio .psPreviewFullscreen{position:fixed!important;inset:0!important;z-index:2147483000!important;width:100vw!important;height:100dvh!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;padding:10px!important;background:#111820!important}
+#paintStudio .psPreviewFullscreen #paint3DPreview{height:100%!important;min-height:0!important;max-height:none!important}
+#paintStudio .psPreview:fullscreen{width:100vw;height:100dvh;padding:10px;border:0;border-radius:0;background:#111820}
+#paintStudio .psPreview:fullscreen #paint3DPreview{height:calc(100% - 24px)!important;min-height:0!important}
+@media(max-width:760px){
+ #paintStudio{width:98vw;height:96dvh;max-height:96dvh}
+ #paintStudio .psTools{gap:4px;padding:5px;flex:0 0 auto}
+ #paintStudio .psTools label{font-size:10px;gap:3px}
+ #paintStudio .psTools button{padding:5px 6px;font-size:10px}
+ #paintStudio .psSide>.psPreview:nth-child(2){font-size:10px}
+}
+@media(max-height:600px) and (orientation:landscape){
+ #paintStudio{width:98vw;height:96dvh;max-height:96dvh}
+ #paintStudio .psHead{height:27px;min-height:27px;padding:0 6px}
+ #paintStudio .psTools{padding:3px 5px;gap:4px;max-height:66px;overflow-y:auto;align-content:center}
+ #paintStudio .psTools label{font-size:10px}
+ #paintStudio .psTools button{padding:4px 6px;font-size:10px}
+ #paintStudio .psBody{padding:4px}
+ #paintStudio .psSide{gap:3px}
+ #paintStudio .psSide>.psPreview:nth-child(2){padding:3px;font-size:9px}
+ #paintStudio .psSide>.psPreview:nth-child(2) .psHint{font-size:9px;line-height:1.15}
+ #paintStudio .psActions button{padding:4px;font-size:10px}
+ #paintStudio .psFooter{display:none}
+}
+@media(max-width:650px) and (orientation:portrait){
+ #paintStudio{width:98vw;height:96dvh}
+ #paintStudio .psTools{max-height:27dvh;overflow-y:auto}
+ #paintStudio .psSide>.psPreview:nth-child(2){max-height:72px;overflow:auto}
+}
 \n</style>
 </head>
 
 <body>
+<div id="paintStudio">
+ <div class="psHead" id="paintStudioDrag"><span><i class="fa-solid fa-paintbrush"></i> Paint Studio · Pintura 3D</span><div style="display:flex;gap:5px"><button id="paintFullscreenBtn" title="Pantalla completa">⛶</button><button id="paintStudioClose" title="Cerrar">✕</button></div></div>
+ <div class="psTools">
+  <label>Color <input type="color" id="paintColor" value="#e34b4b"></label>
+  <label>Tamaño <input type="range" id="paintSize" min="1" max="100" value="18"><span id="paintSizeVal">18</span></label>
+  <label>Opacidad <input type="range" id="paintOpacity" min="5" max="100" value="100"><span id="paintOpacityVal">100%</span></label>
+  <button id="paintBrushBtn">Pincel</button><button id="paintEraseBtn">Borrador</button><button id="paintUndoBtn">Deshacer</button>
+  <button id="paintCameraLockBtn" type="button">Bloquear cámara</button><button id="paintUvToggle" type="button">Mostrar UV</button><label id="paintFaceLabel" style="display:none">Cara <select id="paintFaceSelect"><option value="-1">Todas</option></select></label>
+ </div>
+ <div class="psBody">
+  <div class="psUvWrap" id="paintUvPane" style="display:none"><div style="display:flex;justify-content:space-between;gap:8px;color:#aeb7c4;font-size:11px"><span>Mapa UV (opcional)</span><span id="paintObjectName">Sin objeto</span></div><canvas id="paintUVCanvas" width="1024" height="1024"></canvas></div>
+  <div class="psSide">
+   <div class="psPreview" id="paintPreviewPanel" style="height:100%;display:flex;flex-direction:column"><b>Vista previa · pinta directamente sobre el objeto</b><canvas id="paint3DPreview" aria-label="Vista previa 3D: pinta sobre el modelo" style="flex:1;min-height:240px;height:100%;max-height:none"></canvas>
+    <div id="paintPreviewFullscreenControls" aria-label="Controles de vista previa">
+     <button id="paintPreviewCameraLockBtn" type="button">Bloquear cámara</button>
+     <button id="paintPreviewExitFullscreenBtn" type="button">Salir de pantalla completa ✕</button>
+    </div><div class="psHint" id="paintCameraHint">Desbloquea la cámara para girar el modelo. Bloquéala para pintar directamente sobre la superficie.</div></div>
+   <div class="psPreview"><b>Objeto seleccionado</b><div id="paintStatus" class="psHint" style="margin-top:6px">Selecciona un objeto con coordenadas UV para comenzar.</div><div class="psHint" style="margin-top:8px">La pintura se guarda como textura del objeto y se conserva al guardar, exportar o importar el proyecto.</div></div>
+   <div class="psActions"><button id="paintClearBtn">Limpiar textura</button><button id="paintApplyBtn">Aplicar textura</button></div>
+  </div>
+ </div>
+ <div class="psFooter">Bloquea la cámara y arrastra sobre el modelo para pintar. La textura se actualiza en tiempo real.</div>
+</div>
 <div id="projectAutosaveIndicator">Autoguardado activo</div>
     <div id="fpsCounter">FPS: 0</div>
     <!-- NODESYS -->
@@ -3834,7 +3930,7 @@ input, textarea, button, select{
         <img src="archivos/toastertext.png">
       </div>
 
-<div class="version2" id="appVersion">v 1.07.02</div>
+<div class="version2" id="appVersion">v 1.08.02</div>
 
 <div id="updateModal" class="updateModal hidden">
     <div class="updateBox">
@@ -3849,6 +3945,9 @@ input, textarea, button, select{
 
       <div class="col2">
         <h3>Nuevo archivo</h3>
+        <div class="item2" id="toasterHubBtn" onclick="openToasterHubExternal()">
+          <i class="fa-solid fa-house-laptop"></i> Toaster Hub
+        </div>
 
   <div class="item2" onclick="window.toggleProjectMenu()">
 
@@ -5084,6 +5183,8 @@ Scale -
     Look Constraint
 
 </button>
+<button id="openSystemMaterialBtn" class="menuBtn" type="button">Material del sistema</button>
+<button id="openCustomIKBtn" class="menuBtn" type="button">IK personalizado</button>
 <button id="openMotionConstraintBtn" class="menuBtn" type="button">Condición de movimiento</button>
    <button id="openRigController" class="menuBtn" type="button">＋ Controlador</button>
             <button id="openRigControlled" class="menuBtn" type="button">↳ Controlado</button>
@@ -5363,6 +5464,7 @@ Scale -
     </i>
 </button>
 <div class="toolbar">
+    <button class="btn1" id="openPaintStudioBtn" title="Pintar texturas UV"><i class="fa-solid fa-paintbrush"></i></button>
     <button class="btn1" id="moveBtn"><i class="fa-solid fa-arrows-up-down-left-right"></i></button>
     <button class="btn1" id="rotateBtn"><i class="fa-solid fa-rotate"></i></button>
     <button class="btn1" id="scaleBtn"><i class="fa-solid fa-up-right-and-down-left-from-center"></i></button>
@@ -5796,6 +5898,25 @@ style="
 </div>
 
 
+<div id="systemMaterialPanel" style="display:none;position:fixed;z-index:10020;right:12px;top:90px;width:min(290px,85vw);max-height:75vh;overflow-y:auto;overscroll-behavior:contain;background:#202020;border:1px solid #555;border-radius:10px;padding:12px;color:white">
+ <div id="systemMaterialDrag" style="position:sticky;top:-12px;background:#202020;padding:4px 0 9px;cursor:move;touch-action:none;z-index:2"><b>Material del sistema</b><button id="closeSystemMaterial" style="float:right">✕</button></div>
+ <p style="font-size:12px;color:#bbb">El objeto seleccionado será visible en el editor, pero se ocultará durante el render final.</p>
+ <button id="toggleSystemMaterial" class="itemBtn" style="width:100%">Convertir selección</button>
+ <div id="systemMaterialStatus" style="font-size:12px;margin-top:8px">Selecciona un objeto.</div>
+</div>
+<div id="customIKPanel" style="display:none;position:fixed;z-index:10020;right:12px;top:90px;width:min(310px,88vw);max-height:75vh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;background:#202020;border:1px solid #555;border-radius:10px;padding:12px;color:white">
+ <div id="customIKDrag" style="position:sticky;top:-12px;background:#202020;padding:4px 0 9px;cursor:move;touch-action:none;z-index:2"><b>IK personalizado</b><button id="closeCustomIK" style="float:right">✕</button></div>
+ <p style="font-size:12px;color:#bbb">Selecciona cada hueso en la escena y pulsa Asignar. Las ramas se agregan en orden desde el hueso principal hasta el final.</p>
+ <div id="ikMainLabel">Principal: sin asignar</div><button id="ikSetMain" class="itemBtn">Asignar seleccionado como principal</button>
+ <div id="ikBranches" style="margin:8px 0">Ramas: ninguna</div><button id="ikAddBranch" class="itemBtn">Añadir seleccionado como rama</button>
+ <div id="ikEndLabel" style="margin-top:8px">Final: sin asignar</div><button id="ikSetEnd" class="itemBtn">Asignar seleccionado como final</button>
+ <label style="display:block;margin-top:10px">Objetivo X <input id="ikTargetX" type="number" step=".1" value="0" style="width:75px"></label>
+ <label>Objetivo Y <input id="ikTargetY" type="number" step=".1" value="0" style="width:75px"></label>
+ <label>Objetivo Z <input id="ikTargetZ" type="number" step=".1" value="0" style="width:75px"></label>
+ <button id="ikEnable" class="itemBtn" style="width:100%;margin-top:8px">Activar / actualizar IK</button>
+ <button id="ikClear" class="itemBtn" style="width:100%;margin-top:5px">Quitar configuración IK</button>
+ <div id="ikStatus" style="font-size:12px;color:#bbb;margin-top:8px">Selecciona los huesos para configurar.</div>
+</div>
 <script>
 /* Busca una versión nueva sin borrar los datos del usuario.
    Limpia únicamente cachés HTTP administradas por Cache Storage / Service Worker.
@@ -8576,6 +8697,49 @@ function createBlenderLightIcon(type) {
     return helper;
 }
 
+
+function configureLightShadows(light, type) {
+    if (!light || !light.shadow) return;
+    light.castShadow = true;
+    const shadow = light.shadow;
+    const mapSize = type === "point" ? 1024 : 2048;
+    shadow.mapSize.set(mapSize, mapSize);
+    shadow.bias = -0.00015;
+    shadow.normalBias = 0.025;
+    shadow.radius = 3;
+    if (type === "directional") {
+        const cam = shadow.camera;
+        cam.left = -100; cam.right = 100;
+        cam.top = 100; cam.bottom = -100;
+        cam.near = 0.1; cam.far = 400;
+        cam.updateProjectionMatrix();
+    } else {
+        shadow.camera.near = 0.1;
+        shadow.camera.far = Math.max(100, Number(light.distance) || 100);
+        shadow.camera.updateProjectionMatrix();
+    }
+    shadow.needsUpdate = true;
+}
+let directionalShadowCenter = new THREE.Vector3();
+let directionalShadowCenterFrame = -999;
+function getDirectionalShadowCenter() {
+    if (frames - directionalShadowCenterFrame < 30) return directionalShadowCenter;
+    directionalShadowCenterFrame = frames;
+    scene.updateMatrixWorld(true);
+    const bounds = new THREE.Box3();
+    let found = false;
+    scene.traverse(node => {
+        if (!node.isMesh || !node.visible || node.userData?.editorUI || node.userData?.isLightIcon || !node.geometry) return;
+        if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
+        if (!node.geometry.boundingBox) return;
+        const box = node.geometry.boundingBox.clone().applyMatrix4(node.matrixWorld);
+        if (!found) { bounds.copy(box); found = true; } else bounds.union(box);
+    });
+    if (found) bounds.getCenter(directionalShadowCenter);
+    else directionalShadowCenter.set(0, 0, 0);
+    return directionalShadowCenter;
+}
+
 function createLight(type) {
     let light;
 
@@ -8591,6 +8755,7 @@ function createLight(type) {
     }
 
     light.castShadow = true;
+    configureLightShadows(light, type);
     light.userData.type = "light";
 
     const icon = createBlenderLightIcon(type);
@@ -16672,6 +16837,7 @@ gizmoRenderer.render(gizmoScene,gizmoCamera);
     
 }
 updateBillboards();
+    updateCustomIK();
     requestAnimationFrame(animate);
 
 frames++;
@@ -16680,24 +16846,35 @@ frames++;
     orbit.update();
     faceCamera(spawn);
 lights.forEach(obj => {
-    
     const light = obj.userData.light;
     const target = obj.userData.lightTarget;
-    
     if (!light) return;
-    
-    // sincroniza posición
-    light.position.copy(obj.position);
-    
-    // dirección desde ROTACIÓN DEL ICONO
-    const dir = new THREE.Vector3(0, -1, 0);
-    dir.applyQuaternion(obj.quaternion);
-    
-    if (target) {
-        
-        target.position.copy(obj.position.clone().add(dir));
-        target.updateMatrixWorld();
+    // La dirección se obtiene exclusivamente de la rotación del icono.
+    const direction = new THREE.Vector3(0, -1, 0).applyQuaternion(obj.quaternion).normalize();
+    if (light.isDirectionalLight) {
+        // Luz solar: posición del icono/altura no altera la iluminación ni el encuadre.
+        const center = getDirectionalShadowCenter();
+        if (target) {
+            target.position.copy(center);
+            target.updateMatrixWorld(true);
+        }
+        light.position.copy(center).addScaledVector(direction, -150);
+        const cam = light.shadow.camera;
+        cam.left = -100; cam.right = 100; cam.top = 100; cam.bottom = -100;
+        cam.near = 0.1; cam.far = 400;
+        cam.updateProjectionMatrix();
+    } else {
+        light.position.copy(obj.position);
+        if (target) {
+            target.position.copy(obj.position).addScaledVector(direction, 20);
+            target.updateMatrixWorld(true);
+        }
+        if (light.shadow?.camera && Number.isFinite(light.distance) && light.distance > 0) {
+            light.shadow.camera.far = Math.max(100, light.distance);
+            light.shadow.camera.updateProjectionMatrix();
+        }
     }
+    light.updateMatrixWorld(true);
 });
 objects.forEach(obj => {
 
@@ -16710,6 +16887,13 @@ objects.forEach(obj => {
 // Drivers: detectar movimiento del controlador venga de keyframes/animación
 // o de la manipulación directa con TransformControls.
 rigUpdateAllControllers();
+
+// Resolver IK en cada frame, después de los controladores y antes del render.
+// Antes solo se guardaba la configuración: el solver nunca era llamado.
+if (typeof updateCustomIK === "function") {
+    updateCustomIK();
+    scene.updateMatrixWorld(true);
+}
 
 if (usingSceneCamera && activeSceneCamera) {
     billboardObjects.forEach(obj => {
@@ -17359,6 +17543,7 @@ async function loadProjectRecord(record){
     const loadedRoots = [];
     for(const rootJson of record.roots){
         const root = objectLoader.parse(rootJson);
+        window.restorePaintStudioTextures?.(root);
         scene.add(root);
         loadedRoots.push(root);
     }
@@ -17384,6 +17569,8 @@ async function loadProjectRecord(record){
             if(light && light.isLight){
                 owner.userData.light = light;
                 if(target){ owner.userData.lightTarget = target; light.target = target; }
+                const kind = owner.userData.lightKind || (light.isDirectionalLight ? "directional" : light.isSpotLight ? "spot" : "point");
+                configureLightShadows(light, kind);
             }
         }
     });
@@ -17579,6 +17766,7 @@ async function loadModelFromLibrary(id){
     if(!record) throw new Error("No se encontró el modelo.");
     const safeRootData = normalizeSerializedBufferGeometries(JSON.parse(JSON.stringify(record.root)));
     const root=new THREE.ObjectLoader().parse(safeRootData);
+    window.restorePaintStudioTextures?.(root);
     // UUID nuevos por instancia: permite añadir varias copias sin mezclar vínculos.
     const uuidMap=new Map();
     root.traverse(node=>{const oldUuid=node.uuid;const newUuid=THREE.MathUtils.generateUUID();uuidMap.set(oldUuid,newUuid);node.uuid=newUuid;});
@@ -18621,6 +18809,189 @@ addEventListener("resize",()=>{
     renderer.setSize(innerWidth,innerHeight);
 });
 
+
+// MATERIAL DEL SISTEMA: permanece visible en viewport y se excluye del render final.
+const systemMaterialPanel=document.getElementById("systemMaterialPanel");
+document.getElementById("openSystemMaterialBtn").addEventListener("click",()=>{systemMaterialPanel.style.display="block";updateSystemMaterialUI();});
+document.getElementById("closeSystemMaterial").onclick=()=>systemMaterialPanel.style.display="none";
+function updateSystemMaterialUI(){
+ const o=typeof getSelectedObject==="function"?getSelectedObject():selected;
+ const status=document.getElementById("systemMaterialStatus");
+ status.textContent=o?(o.userData?.systemMaterial?"✓ "+(o.name||"Objeto")+" es Material del sistema":"Seleccionado: "+(o.name||o.type)):"Selecciona un objeto.";
+ document.getElementById("toggleSystemMaterial").textContent=o?.userData?.systemMaterial?"Quitar Material del sistema":"Convertir selección";
+}
+document.getElementById("toggleSystemMaterial").onclick=()=>{
+ const o=typeof getSelectedObject==="function"?getSelectedObject():selected;
+ if(!o){document.getElementById("systemMaterialStatus").textContent="Primero selecciona un objeto.";return;}
+ o.userData=o.userData||{};o.userData.systemMaterial=!o.userData.systemMaterial;
+ o.userData.editorOnly=!!o.userData.systemMaterial;
+ scheduleProjectAutosave?.();updateSystemMaterialUI();
+};
+const _systemRender=renderer.render.bind(renderer);
+// Igual que los helpers/huesos del editor: visible en viewport, invisible SOLO al renderizar.
+renderer.render=function(sceneArg,cameraArg){
+ const hidden=[];
+ const finalRender=sceneArg===scene && (viewportMode==="render" || window.__toasterFinalCapture===true);
+ if(finalRender){
+  scene.traverse(o=>{
+   if(o.userData?.systemMaterial && o.visible){hidden.push([o,o.visible]);o.visible=false;}
+  });
+ }
+ try{return _systemRender(sceneArg,cameraArg);}
+ finally{hidden.forEach(([o,v])=>o.visible=v);}
+};
+// IK CCD configurable por selección de huesos. Los datos se guardan en userData del hueso raíz.
+const ikPanel=document.getElementById("customIKPanel");
+// Paneles flotantes: arrastrables desde su cabecera y con contenido desplazable en móvil.
+function makeFloatingPanel(panel,handle){
+ let dragging=false,sx=0,sy=0,left=0,top=0;
+ handle.addEventListener("pointerdown",e=>{
+  if(e.target.closest("button"))return;
+  dragging=true;const r=panel.getBoundingClientRect();sx=e.clientX;sy=e.clientY;left=r.left;top=r.top;
+  panel.style.right="auto";panel.style.bottom="auto";panel.style.left=left+"px";panel.style.top=top+"px";
+  handle.setPointerCapture?.(e.pointerId);e.preventDefault();
+ });
+ handle.addEventListener("pointermove",e=>{if(!dragging)return;const maxL=Math.max(0,innerWidth-panel.offsetWidth),maxT=Math.max(0,innerHeight-48);panel.style.left=Math.max(0,Math.min(maxL,left+e.clientX-sx))+"px";panel.style.top=Math.max(0,Math.min(maxT,top+e.clientY-sy))+"px";});
+ const stop=()=>{dragging=false;};handle.addEventListener("pointerup",stop);handle.addEventListener("pointercancel",stop);
+}
+makeFloatingPanel(systemMaterialPanel,document.getElementById("systemMaterialDrag"));
+makeFloatingPanel(ikPanel,document.getElementById("customIKDrag"));
+let customIKDraft={main:null,branches:[],end:null};
+const ikMainLabel=document.getElementById("ikMainLabel"),ikEndLabel=document.getElementById("ikEndLabel"),ikBranches=document.getElementById("ikBranches");
+function ikSelected(){return typeof getSelectedObject==="function"?getSelectedObject():selected;}
+function ikName(o){return o?.name||o?.type||"Hueso";}
+function ikRefresh(){
+ ikMainLabel.textContent="Principal: "+(customIKDraft.main?ikName(customIKDraft.main):"sin asignar");
+ ikEndLabel.textContent="Final: "+(customIKDraft.end?ikName(customIKDraft.end):"sin asignar");
+ ikBranches.textContent="Ramas: "+(customIKDraft.branches.map(ikName).join(" → ")||"ninguna");
+}
+document.getElementById("openCustomIKBtn").onclick=()=>{ikPanel.style.display="block";const o=ikSelected();const cfg=o?.userData?.customIK;if(cfg){const root=o;const all=[];root.traverse(n=>all.push(n));customIKDraft={main:all.find(n=>n.name===cfg.mainName)||null,branches:(cfg.branchNames||[]).map(name=>all.find(n=>n.name===name)).filter(Boolean),end:all.find(n=>n.name===cfg.endName)||null};if(cfg.target)["X","Y","Z"].forEach((a,i)=>document.getElementById("ikTarget"+a).value=cfg.target[i]);}ikRefresh();};
+document.getElementById("closeCustomIK").onclick=()=>ikPanel.style.display="none";
+document.getElementById("ikSetMain").onclick=()=>{const o=ikSelected();if(o?.isBone){customIKDraft.main=o;customIKDraft.branches=[];customIKDraft.end=null;ikRefresh();}else document.getElementById("ikStatus").textContent="Selecciona un hueso."};
+document.getElementById("ikAddBranch").onclick=()=>{const o=ikSelected();if(o?.isBone&&o!==customIKDraft.main&&o!==customIKDraft.end&&!customIKDraft.branches.includes(o)){customIKDraft.branches.push(o);ikRefresh();}else document.getElementById("ikStatus").textContent="Selecciona un hueso de rama válido."};
+document.getElementById("ikSetEnd").onclick=()=>{const o=ikSelected();if(o?.isBone&&o!==customIKDraft.main){customIKDraft.end=o;const world=o.getWorldPosition(new THREE.Vector3());const local=customIKDraft.main?.parent?customIKDraft.main.parent.worldToLocal(world.clone()):world;["X","Y","Z"].forEach((a,i)=>document.getElementById("ikTarget"+a).value=local.getComponent(i).toFixed(3));ikRefresh();}else document.getElementById("ikStatus").textContent="Selecciona el hueso final."};
+document.getElementById("ikEnable").onclick=()=>{
+ const {main,branches,end}=customIKDraft;
+ if(!main||!end||!branches.length){document.getElementById("ikStatus").textContent="Falta principal, al menos una rama y hueso final.";return;}
+ const chain=[main,...branches,end];if(chain.some((b,i)=>i&&chain[i-1]!==b.parent)){document.getElementById("ikStatus").textContent="Ordena los huesos siguiendo la jerarquía padre → hijo.";return;}
+ const target=["X","Y","Z"].map(a=>Number(document.getElementById("ikTarget"+a).value)||0);
+ main.userData.customIK={mainName:main.name,branchNames:branches.map(b=>b.name),endName:end.name,target,enabled:true};
+ document.getElementById("ikStatus").textContent="IK activado. Se conserva al guardar y exportar el modelo.";
+ scheduleProjectAutosave?.();
+};
+document.getElementById("ikClear").onclick=()=>{if(customIKDraft.main?.userData?.customIK)delete customIKDraft.main.userData.customIK;document.getElementById("ikStatus").textContent="Configuración eliminada.";scheduleProjectAutosave?.();};
+function updateCustomIK(){
+ const roots=scene.children;
+ roots.forEach(root=>root.traverse?.(main=>{
+  const cfg=main.userData?.customIK;if(!cfg?.enabled||!main.isBone)return;
+  const all=[];let top=main;while(top.parent)top=top.parent;top.traverse(n=>all.push(n));
+  const chain=[main,...(cfg.branchNames||[]).map(name=>all.find(n=>n.name===name)).filter(Boolean),all.find(n=>n.name===cfg.endName)].filter(Boolean);
+  if(chain.length<3)return;
+  const target=new THREE.Vector3(...(cfg.target||[0,0,0]));
+  const targetWorld=main.parent?main.parent.localToWorld(target.clone()):target;
+  for(let pass=0;pass<5;pass++){
+   for(let i=chain.length-2;i>=0;i--){
+    const joint=chain[i],end=chain[chain.length-1];
+    joint.updateWorldMatrix(true,false);end.updateWorldMatrix(true,false);
+    const a=new THREE.Vector3().subVectors(end.getWorldPosition(new THREE.Vector3()),joint.getWorldPosition(new THREE.Vector3())).normalize();
+    const b=new THREE.Vector3().subVectors(targetWorld,joint.getWorldPosition(new THREE.Vector3())).normalize();
+    if(a.lengthSq()<1e-8||b.lengthSq()<1e-8)continue;
+    const q=new THREE.Quaternion().setFromUnitVectors(a,b);
+    const worldQ=joint.getWorldQuaternion(new THREE.Quaternion()).premultiply(q);
+    if(joint.parent){const parentQ=joint.parent.getWorldQuaternion(new THREE.Quaternion()).invert();joint.quaternion.copy(parentQ.multiply(worldQ));}
+    else joint.quaternion.copy(worldQ);
+   }
+  }
+ }));
+}
+
+// TOASTER HUB: solicitar apertura en navegador externo (Android/WebView compatible).
+window.openToasterHubExternal=function(){
+ const url='https://raw.githack.com/Cub413/ToasterUPD/beff2fd51b0fbc503e26ede64fd39909416ed578/toasterhub.html';
+ const intent='intent://raw.githack.com/Cub413/ToasterUPD/beff2fd51b0fbc503e26ede64fd39909416ed578/toasterhub.html#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end';
+ try{const a=document.createElement('a');a.href=intent;a.target='_system';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();}
+ catch(e){window.open(url,'_blank','noopener');}
+};
+// Restaurar las texturas pintadas desde userData después de abrir/importar proyectos.
+window.restorePaintStudioTextures=function(root){
+ if(!root)return;
+ root.traverse(node=>{
+  const data=node.userData?.__paintStudioCanvas;
+  if(!node.isMesh||!data)return;
+  const img=new Image();
+  img.onload=()=>{
+   try{
+    const tex=new THREE.Texture(img);tex.needsUpdate=true;tex.flipY=true;
+    if(THREE.SRGBColorSpace)tex.colorSpace=THREE.SRGBColorSpace;
+    const apply=material=>{
+     if(!material)return;
+     const mats=Array.isArray(material)?material:[material];
+     mats.forEach(mat=>{if(mat?.isMaterial){mat.map=tex;mat.needsUpdate=true;}});
+    };
+    apply(node.material);
+    apply(node.userData?.originalMaterial);
+   }catch(err){console.warn('No se pudo restaurar la textura pintada:',err);}
+  };
+  img.src=data;
+ });
+};
+// UV Paint Studio: pintura UV con selección de caras y preview 3D interactiva.
+(()=>{
+ const panel=document.getElementById('paintStudio'),canvas=document.getElementById('paintUVCanvas'),ctx=canvas.getContext('2d',{willReadFrequently:true}),paintLayer=document.createElement('canvas');paintLayer.width=canvas.width;paintLayer.height=canvas.height;const pctx=paintLayer.getContext('2d',{willReadFrequently:true});
+ const color=document.getElementById('paintColor'),size=document.getElementById('paintSize'),opacity=document.getElementById('paintOpacity'),faceSelect=document.getElementById('paintFaceSelect');
+ const status=document.getElementById('paintStatus'),name=document.getElementById('paintObjectName'),previewCanvas=document.getElementById('paint3DPreview');
+ let target=null,meshes=[],texture=null,painting=false,last=null,erase=false,showUV=false,undoStack=[],activeGroup=-1,activeMesh=null,cameraLocked=false;
+ const uvMeshes=[];let pRenderer=null,pScene=null,pCamera=null,pObject=null,pDown=null,pointerMoved=false;
+ function selectedRoot(){return (typeof getSelectedObject==='function'?getSelectedObject():selected)||null;}
+ function setStatus(t){status.textContent=t;}
+ function pushUndo(){try{undoStack.push(pctx.getImageData(0,0,paintLayer.width,paintLayer.height));if(undoStack.length>15)undoStack.shift();}catch(e){}}
+ function groupForTriangle(g,offset){const groups=g.groups||[];for(let i=0;i<groups.length;i++){const q=groups[i];if(offset>=q.start&&offset<q.start+q.count)return i;}return -1;}
+ function triangleAllowed(m,offset){return activeGroup<0||( (!activeMesh||m===activeMesh) && groupForTriangle(m.geometry,offset)===activeGroup);}
+ function uvPoint(uv,vi){return [uv.getX(vi)*canvas.width,(1-uv.getY(vi))*canvas.height];}
+ function drawUV(){ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(paintLayer,0,0);if(!showUV)return;ctx.save();ctx.strokeStyle='rgba(20,25,32,.65)';ctx.lineWidth=1.25;ctx.beginPath();for(const m of uvMeshes){const g=m.geometry,uv=g?.attributes?.uv;if(!uv)continue;const idx=g.index,count=idx?idx.count:uv.count;for(let i=0;i+2<count;i+=3){if(!triangleAllowed(m,i))continue;for(let k=0;k<3;k++){const vi=idx?idx.getX(i+k):i+k,[x,y]=uvPoint(uv,vi);if(k===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.closePath();}}ctx.stroke();ctx.restore();}
+ function clipSelectedUV(){ctx.beginPath();let found=false;for(const m of uvMeshes){const g=m.geometry,uv=g?.attributes?.uv;if(!uv)continue;const idx=g.index,count=idx?idx.count:uv.count;for(let i=0;i+2<count;i+=3){if(!triangleAllowed(m,i))continue;for(let k=0;k<3;k++){const vi=idx?idx.getX(i+k):i+k,[x,y]=uvPoint(uv,vi);if(k===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.closePath();found=true;}}if(found)ctx.clip();}
+ function ensurePreview(){if(pRenderer)return;try{pRenderer=new THREE.WebGLRenderer({canvas:previewCanvas,antialias:true,alpha:false});pRenderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));pScene=new THREE.Scene();pScene.background=new THREE.Color(0x111820);pCamera=new THREE.PerspectiveCamera(38,1,.01,1000);pCamera.position.set(2.8,2.1,3.2);pScene.add(new THREE.HemisphereLight(0xffffff,0x536070,2));const l=new THREE.DirectionalLight(0xffffff,2.2);l.position.set(3,5,4);pScene.add(l);const l2=new THREE.DirectionalLight(0x8bbcff,.8);l2.position.set(-4,1,-3);pScene.add(l2);}catch(e){setStatus('No se pudo iniciar la vista 3D: '+e.message);}}
+ function renderPreview(){if(!pRenderer||!pScene)return;const w=Math.max(1,previewCanvas.clientWidth),h=Math.max(1,previewCanvas.clientHeight);pRenderer.setSize(w,h,false);pCamera.aspect=w/h;pCamera.updateProjectionMatrix();pRenderer.render(pScene,pCamera);}
+ function makePreview(){ensurePreview();if(!pScene)return;if(pObject){pScene.remove(pObject);pObject=null;}if(!target){renderPreview();return;}try{pObject=target.clone(true);pObject.traverse(o=>{if(o.isMesh){o.geometry=o.geometry.clone();if(Array.isArray(o.material))o.material=o.material.map(m=>m.clone());else if(o.material)o.material=o.material.clone();if(o.geometry.attributes.uv){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{m.map=texture||m.map;m.needsUpdate=true;});}}});pObject.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(pObject),center=box.getCenter(new THREE.Vector3()),size3=box.getSize(new THREE.Vector3()),max=Math.max(size3.x,size3.y,size3.z)||1;pObject.position.sub(center);pObject.scale.multiplyScalar(2.1/max);pScene.add(pObject);pCamera.position.set(2.8,2,3.2);pCamera.lookAt(0,0,0);renderPreview();}catch(e){setStatus('Vista 3D no disponible: '+e.message);}}
+ function assignTexture(){if(!meshes.length||!texture)return;texture.needsUpdate=true;meshes.forEach(m=>{if(!m.userData.__paintStudioMaterials)m.userData.__paintStudioMaterials=Array.isArray(m.material)?m.material.map(x=>x.clone()):m.material.clone();const originals=m.userData.__paintStudioMaterials,apply=mat=>{mat.map=texture;mat.needsUpdate=true;};if(Array.isArray(originals)){originals.forEach(apply);m.material=originals;}else{apply(originals);m.material=originals;}});if(pObject)pObject.traverse(o=>{if(o.isMesh){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{m.map=texture;m.needsUpdate=true;});}});renderPreview();}
+ function buildFaceOptions(){faceSelect.innerHTML='<option value="-1">Todas las caras</option>';const groups=meshes[0]?.geometry?.groups||[];if(groups.length){groups.forEach((g,i)=>{const op=document.createElement('option');op.value=String(i);op.textContent='Cara '+(i+1);faceSelect.appendChild(op);});faceSelect.disabled=false;}else{faceSelect.disabled=true;faceSelect.options[0].textContent='Sin caras separadas';}activeGroup=-1;activeMesh=null;}
+ function rebuild(){target=selectedRoot();meshes=[];uvMeshes.length=0;undoStack=[];activeGroup=-1;activeMesh=null;pctx.clearRect(0,0,paintLayer.width,paintLayer.height);pctx.fillStyle='#bdbdbd';pctx.fillRect(0,0,paintLayer.width,paintLayer.height);if(!target){name.textContent='Sin objeto';setStatus('Selecciona un objeto con coordenadas UV.');drawUV();makePreview();return;}target.traverse?.(o=>{if(o.isMesh&&o.geometry?.attributes?.uv){meshes.push(o);uvMeshes.push(o);}});name.textContent=target.name||target.type;if(!meshes.length){setStatus('Este objeto no contiene coordenadas UV.');drawUV();makePreview();return;}const first=meshes[0],mat=Array.isArray(first.material)?first.material[0]:first.material,old=mat?.map;if(first.userData.__paintStudioCanvas){try{const im=new Image();im.onload=()=>{pctx.clearRect(0,0,paintLayer.width,paintLayer.height);pctx.drawImage(im,0,0,paintLayer.width,paintLayer.height);drawUV();texture.needsUpdate=true;refreshPreview();};im.src=first.userData.__paintStudioCanvas;}catch(e){}}else if(old?.image&&old.image.complete!==false&&old.image!==paintLayer){try{pctx.save();pctx.translate(0,paintLayer.height);pctx.scale(1,-1);pctx.drawImage(old.image,0,0,paintLayer.width,paintLayer.height);pctx.restore();}catch(e){}}texture=new THREE.CanvasTexture(paintLayer);texture.colorSpace=THREE.SRGBColorSpace;texture.flipY=true;texture.wrapS=texture.wrapT=THREE.ClampToEdgeWrapping;texture.needsUpdate=true;buildFaceOptions();assignTexture();drawUV();makePreview();setStatus(meshes.length+' malla(s) UV listas. Toca una cara del modelo para aislarla.');}
+ function refreshPreview(){renderPreview();}
+ function coords(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*canvas.width,y:(e.clientY-r.top)/r.height*canvas.height};}
+ function zoomPreview(factor){if(!pCamera)return;const offset=pCamera.position.clone();const distance=offset.length();const next=THREE.MathUtils.clamp(distance*factor,0.45,30);offset.setLength(next);pCamera.position.copy(offset);pCamera.updateProjectionMatrix();renderPreview();}
+ let pinchDistance=0;const previewPointers=new Map();
+ function pointerDistance(){const pts=[...previewPointers.values()];if(pts.length<2)return 0;return Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);}
+ previewCanvas.addEventListener('wheel',e=>{e.preventDefault();zoomPreview(e.deltaY>0?1.08:0.92);},{passive:false});
+ function paintPreviewPoint(e){if(!pObject||!pCamera)return false;const r=previewCanvas.getBoundingClientRect(),mouse=new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1),ray=new THREE.Raycaster();ray.setFromCamera(mouse,pCamera);const hits=ray.intersectObject(pObject,true);if(!hits.length||!hits[0].uv)return false;const hit=hits[0],uv=hit.uv;if(hit.object?.geometry?.groups?.length&&Number.isInteger(hit.faceIndex)){activeMesh=meshes.find(m=>m.uuid===hit.object.uuid)||meshes[0]||null;activeGroup=groupForTriangle(hit.object.geometry,hit.faceIndex*3);faceSelect.value=String(activeGroup);drawUV();}return{x:uv.x*paintLayer.width,y:(1-uv.y)*paintLayer.height};}
+ function paintOnPreview(e){const point=paintPreviewPoint(e);if(!point)return;const previous=last||point;stroke(previous,point);last=point;assignTexture();}
+ function stroke(a,b){pctx.save();if(activeGroup>=0){pctx.save();clipSelectedUV();}pctx.globalAlpha=Number(opacity.value)/100;pctx.globalCompositeOperation=erase?'destination-out':'source-over';pctx.strokeStyle=color.value;pctx.fillStyle=color.value;pctx.lineCap='round';pctx.lineJoin='round';pctx.lineWidth=Math.max(1,Number(size.value));pctx.beginPath();pctx.moveTo(a.x,a.y);pctx.lineTo(b.x,b.y);pctx.stroke();if(activeGroup>=0)pctx.restore();pctx.restore();drawUV();}
+ function savePaint(){let dataURL='';try{dataURL=paintLayer.toDataURL('image/png');}catch(e){}meshes.forEach(m=>{try{m.userData.__paintStudioCanvas=dataURL;m.userData.__paintStudioApplied=true;}catch(e){}});if(typeof scheduleProjectAutosave==='function')scheduleProjectAutosave();}
+ canvas.addEventListener('pointerdown',e=>{if(!meshes.length)return;painting=true;canvas.setPointerCapture(e.pointerId);pushUndo();last=coords(e);stroke(last,last);assignTexture();e.preventDefault();});canvas.addEventListener('pointermove',e=>{if(!painting)return;const p=coords(e);stroke(last,p);last=p;assignTexture();e.preventDefault();});const stop=()=>{if(!painting)return;painting=false;last=null;savePaint();};canvas.addEventListener('pointerup',stop);canvas.addEventListener('pointercancel',stop);canvas.addEventListener('lostpointercapture',stop);
+ faceSelect.onchange=()=>{activeGroup=Number(faceSelect.value);activeMesh=null;drawUV();setStatus(activeGroup<0?'Pintando todas las caras.':'Pintando solo la cara '+(activeGroup+1)+'.');};
+ document.getElementById('openPaintStudioBtn').addEventListener('click',()=>{panel.style.display='flex';rebuild();setTimeout(renderPreview,40);});
+ document.getElementById('paintStudioClose').onclick=()=>{panel.style.display='none';if(document.fullscreenElement)document.exitFullscreen?.();panel.classList.remove('psFullscreen');};
+ const previewPanel=document.getElementById('paintPreviewPanel');
+ document.getElementById('paintFullscreenBtn').title='Ampliar solo la vista previa';
+ document.getElementById('paintFullscreenBtn').onclick=async()=>{try{if(document.fullscreenElement===previewPanel){await document.exitFullscreen();previewPanel.classList.remove('psPreviewFullscreen');}else if(previewPanel.classList.contains('psPreviewFullscreen')){previewPanel.classList.remove('psPreviewFullscreen');}else if(!document.fullscreenElement&&previewPanel.requestFullscreen){await previewPanel.requestFullscreen();}else{previewPanel.classList.add('psPreviewFullscreen');}}catch(e){previewPanel.classList.toggle('psPreviewFullscreen');}setTimeout(renderPreview,120);};
+ document.addEventListener('fullscreenchange',()=>{previewPanel.classList.toggle('psPreviewFullscreen',document.fullscreenElement===previewPanel);setTimeout(renderPreview,120);});
+ document.getElementById('paintBrushBtn').onclick=()=>{erase=false;setStatus('Pincel activo.');};document.getElementById('paintEraseBtn').onclick=()=>{erase=true;setStatus('Borrador activo.');};
+ document.getElementById('paintUndoBtn').onclick=()=>{const d=undoStack.pop();if(d){pctx.putImageData(d,0,0);drawUV();assignTexture();savePaint();}};
+ document.getElementById('paintUvToggle').onclick=e=>{showUV=!showUV;document.getElementById('paintUvPane').style.display=showUV?'flex':'none';e.currentTarget.textContent=showUV?'Ocultar UV':'Mostrar UV';drawUV();};
+ function updateCameraLockUI(){const label=cameraLocked?'Desbloquear cámara':'Bloquear cámara';document.getElementById('paintCameraLockBtn').textContent=label;document.getElementById('paintPreviewCameraLockBtn').textContent=label;document.getElementById('paintCameraHint').textContent=cameraLocked?'Cámara bloqueada: arrastra sobre el objeto para pintar.':'Cámara desbloqueada: arrastra para girar el modelo.';previewCanvas.style.cursor=cameraLocked?'crosshair':'grab';}
+ function toggleCameraLock(){cameraLocked=!cameraLocked;updateCameraLockUI();setStatus(cameraLocked?'Cámara bloqueada. Ya puedes pintar sobre el modelo.':'Cámara desbloqueada. Puedes girar el modelo.');}
+ document.getElementById('paintCameraLockBtn').onclick=toggleCameraLock;
+ document.getElementById('paintPreviewCameraLockBtn').onclick=toggleCameraLock;
+ document.getElementById('paintPreviewExitFullscreenBtn').onclick=async()=>{if(document.fullscreenElement===previewPanel){try{await document.exitFullscreen();}catch(e){}}previewPanel.classList.remove('psPreviewFullscreen');setTimeout(renderPreview,120);};
+ document.getElementById('paintClearBtn').onclick=()=>{if(!meshes.length)return;pushUndo();pctx.save();if(activeGroup>=0)clipSelectedUV();pctx.clearRect(0,0,paintLayer.width,paintLayer.height);pctx.restore();drawUV();assignTexture();savePaint();};
+ document.getElementById('paintApplyBtn').onclick=()=>{if(!meshes.length||!texture){setStatus('Selecciona un objeto con UV antes de aplicar la textura.');return;}assignTexture();savePaint();if(typeof scheduleProjectAutosave==='function')scheduleProjectAutosave();setStatus('Textura aplicada al objeto y guardada en sus datos.');};
+ size.oninput=()=>document.getElementById('paintSizeVal').textContent=size.value;opacity.oninput=()=>document.getElementById('paintOpacityVal').textContent=opacity.value+'%';
+ previewCanvas.addEventListener('pointerdown',e=>{previewPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(previewPointers.size===2){pinchDistance=pointerDistance();painting=false;last=null;pDown=null;return;}if(!pObject)return;previewCanvas.setPointerCapture(e.pointerId);if(cameraLocked){const point=paintPreviewPoint(e);if(!point)return;painting=true;pushUndo();last=point;stroke(point,point);assignTexture();e.preventDefault();return;}pDown={x:e.clientX,y:e.clientY,rotY:pObject.rotation.y,rotX:pObject.rotation.x};pointerMoved=false;});
+ previewCanvas.addEventListener('pointermove',e=>{if(previewPointers.has(e.pointerId)){previewPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(previewPointers.size>=2){const d=pointerDistance();if(pinchDistance>0&&d>0)zoomPreview(pinchDistance/d);pinchDistance=d;return;}}if(cameraLocked&&painting){paintOnPreview(e);e.preventDefault();return;}if(!pDown||!pObject)return;if(Math.abs(e.clientX-pDown.x)+Math.abs(e.clientY-pDown.y)>3)pointerMoved=true;pObject.rotation.y=pDown.rotY+(e.clientX-pDown.x)*.01;pObject.rotation.x=pDown.rotX+(e.clientY-pDown.y)*.01;renderPreview();});
+ const stopPreviewPaint=e=>{if(e?.pointerId!=null)previewPointers.delete(e.pointerId);if(previewPointers.size<2)pinchDistance=0;if(painting){painting=false;last=null;savePaint();}pDown=null;};previewCanvas.addEventListener('pointerup',stopPreviewPaint);previewCanvas.addEventListener('pointercancel',stopPreviewPaint);previewCanvas.addEventListener('lostpointercapture',stopPreviewPaint);
+ if(window.ResizeObserver)new ResizeObserver(renderPreview).observe(previewCanvas);
+ const head=document.getElementById('paintStudioDrag');let drag=null;head.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;const r=panel.getBoundingClientRect();drag={x:e.clientX,y:e.clientY,l:r.left,t:r.top};head.setPointerCapture(e.pointerId);});head.addEventListener('pointermove',e=>{if(!drag)return;panel.style.transform='none';panel.style.left=Math.max(0,Math.min(innerWidth-panel.offsetWidth,drag.l+e.clientX-drag.x))+'px';panel.style.top=Math.max(0,Math.min(innerHeight-45,drag.t+e.clientY-drag.y))+'px';});const end=()=>drag=null;head.addEventListener('pointerup',end);head.addEventListener('pointercancel',end);
+})();
+// updateCustomIK() se ejecuta desde animate(), antes de cada render.
 </script>
 
 </body>
