@@ -1723,29 +1723,10 @@ button {
     margin-top:25px;
 }
 
-#renderBar{
-
-    width:calc(100% - 30px);
-
-    margin:20px auto;
-
-    height:18px;
-
-    background:#1f1f1f;
-
-    border-radius:999px;
-
-    overflow:hidden;
-}
-
-#renderBarFill{
-
-    width:0%;
-
-    height:100%;
-
-    background:#4ea1ff;
-}
+#renderBar{width:calc(100% - 30px);margin:18px auto;height:5px;background:#292929;border-radius:999px;overflow:hidden;}
+#renderBarFill{width:0%;height:100%;background:#ff8a00;border-radius:999px;transition:width .12s linear;}
+#cancelRenderBtn{display:block;margin:18px auto 4px;padding:9px 22px;border:1px solid #a94b32;border-radius:7px;background:#8e3022;color:#fff;font-weight:600;cursor:pointer;}
+#cancelRenderBtn:active{transform:scale(.97);}
 
 #renderVideoPreview{
 
@@ -3977,7 +3958,7 @@ input, textarea, button, select{
         <img src="archivos/toastertext.png">
       </div>
 
-<div class="version2" id="appVersion">v 1.08.09</div>
+<div class="version2" id="appVersion">v 1.08.08</div>
 
 <div id="updateModal" class="updateModal hidden">
     <div class="updateBox">
@@ -4819,12 +4800,8 @@ box-shadow:0 4px 12px rgba(0,0,0,.35);
             0%
         </div>
 
-        <div id="renderBar">
-
-            <div id="renderBarFill"></div>
-
-        </div>
-
+        <div id="renderBar"><div id="renderBarFill"></div></div>
+        <button id="cancelRenderBtn" type="button">Cancelar renderizado</button>
     </div>
 
 </div>
@@ -12544,14 +12521,7 @@ renderer.domElement.addEventListener("click", function () {
     this.style.background = "";
     this.style.objectFit = "";
 });
-// Single video-render handler is assigned below.
-renderOverlay.addEventListener("click", (e) => {
-
-    if(e.target === renderOverlay){
-
-        renderOverlay.style.display = "none";
-    }
-});
+// El render solo se puede detener con el botón Cancelar renderizado.
 let renderVideoObjectUrl = null;
 let renderZipObjectUrl = null;
 
@@ -12578,7 +12548,7 @@ function openVideoGalleryDb() {
     return videoGalleryDbPromise;
 }
 
-async function saveVideoToGallery(blob) {
+async function saveVideoToGallery(blob, zipBlob) {
     const db = await openVideoGalleryDb();
     const id = (window.crypto && crypto.randomUUID)
         ? crypto.randomUUID()
@@ -12587,7 +12557,8 @@ async function saveVideoToGallery(blob) {
         id,
         name: "Toaster1D_animation_" + new Date().toISOString().replace(/[:.]/g, "-") + ".webm",
         createdAt: Date.now(),
-        blob: new Blob([blob], { type: "video/webm" })
+        blob: new Blob([blob], { type: "video/webm" }),
+        zipBlob: zipBlob || null
     };
     await new Promise((resolve, reject) => {
         const tx = db.transaction(VIDEO_GALLERY_STORE, "readwrite");
@@ -12678,16 +12649,17 @@ async function refreshVideoGallery() {
             const downloadBtn = document.createElement("button");
             downloadBtn.type = "button";
             downloadBtn.textContent = "Descargar";
-            downloadBtn.addEventListener("click", () => {
-                const url = URL.createObjectURL(item.blob);
-                const link = document.createElement("a");
-                link.href = url;
-                link.download = (item.name || "Toaster1D_animation.webm").replace(/\.pdf$/i, ".webm");
-                document.body.appendChild(link);
-                link.click();
-                link.remove();
-                window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-                showDownloadNotice();
+            downloadBtn.addEventListener("click", async () => {
+                try {
+                    const zip = item.zipBlob || await buildRenderZip(item.blob, []);
+                    const url = URL.createObjectURL(zip);
+                    const link = document.createElement("a");
+                    link.href = url;
+                    link.download = (item.name || "Toaster1D_animation.webm").replace(/\.webm$/i, ".zip").replace(/\.pdf$/i, ".zip");
+                    document.body.appendChild(link); link.click(); link.remove();
+                    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+                    showDownloadNotice();
+                } catch (error) { alert("No se pudo preparar el ZIP: " + (error.message || error)); }
             });
             const deleteBtn = document.createElement("button");
             deleteBtn.type = "button";
@@ -12749,7 +12721,7 @@ videoGalleryOverlay.addEventListener("click", event => {
 // Empaqueta el vídeo y todos los PNG en un ZIP clásico sin dependencias externas.
 // Los PNG y el WebM ya están comprimidos, por eso se guardan sin volver a comprimir.
 async function buildRenderZip(videoBlob, frameFiles, onProgress) {
-    const files = [{ name: "Toaster1D_animation.webm", blob: videoBlob }, ...frameFiles.map(f => ({ name: "all frames/" + f.name, blob: f.blob }))];
+    const files = [{ name: "Toaster1D_animation.webm", blob: videoBlob }];
     if (files.length > 65535) throw new Error("Hay demasiados fotogramas para crear un ZIP estándar.");
     const localParts = [], centralParts = [];
     let offset = 0;
@@ -12866,7 +12838,14 @@ function buildWebMFromChunks(encodedFrames, width, height, fps) {
     return new Blob([ebmlHeader, segment], { type: "video/webm" });
 }
 
- document.getElementById("renderVideoBtn").onclick = async () => {
+let renderCancelRequested = false;
+document.getElementById("cancelRenderBtn").addEventListener("click", () => {
+    renderCancelRequested = true;
+    const b = document.getElementById("cancelRenderBtn");
+    b.disabled = true; b.textContent = "Cancelando...";
+    renderPercent.textContent = "Cancelando renderizado...";
+});
+document.getElementById("renderVideoBtn").onclick = async () => {
     renderMenu.style.display = "none";
     const fpsValue = Number.parseInt(fpsInput.value, 10);
     const startValue = Number.parseInt(startInput.value, 10);
@@ -12884,7 +12863,9 @@ function buildWebMFromChunks(encodedFrames, width, height, fps) {
     const previousFrame = currentFrame;
     const previousViewportMode = viewportMode;
     const previousHairDensity = hairViewportDensity;
-    const frameFiles = [];
+    renderCancelRequested = false;
+    const cancelButton = document.getElementById("cancelRenderBtn");
+    cancelButton.disabled = false; cancelButton.textContent = "Cancelar renderizado";
     const encodedFrames = [];
     let encoder = null;
     let renderError = null;
@@ -12922,6 +12903,7 @@ function buildWebMFromChunks(encodedFrames, width, height, fps) {
         const frameDurationUs = Math.round(1000000 / renderFps);
 
         for (let frame = start; frame <= end; frame++) {
+            if (renderCancelRequested) throw new Error("RENDER_CANCELLED");
             if (renderError) throw renderError;
             currentFrame = frame;
             updateWaterForFrame(frame, renderFps);
@@ -12936,16 +12918,10 @@ function buildWebMFromChunks(encodedFrames, width, height, fps) {
             encoder.encode(videoFrame, { keyFrame: ((frame - start) % Math.max(1, renderFps * 2) === 0) });
             videoFrame.close();
 
-            const framePng = await captureCanvasPng(renderer.domElement);
-            frameFiles.push({
-                name: "frame_" + String(frame).padStart(6, "0") + ".png",
-                blob: framePng
-            });
-
             // Evitar llenar la cola del codificador y permitir actualizar la interfaz.
             if (encoder.encodeQueueSize > 4) {
                 await new Promise(resolve => {
-                    const check = () => encoder.encodeQueueSize <= 2 ? resolve() : setTimeout(check, 10);
+                    const check = () => (renderCancelRequested || encoder.encodeQueueSize <= 2) ? resolve() : setTimeout(check, 10);
                     check();
                 });
             }
@@ -12956,6 +12932,7 @@ function buildWebMFromChunks(encodedFrames, width, height, fps) {
             await new Promise(resolve => setTimeout(resolve, 0));
         }
         await encoder.flush();
+        if (renderCancelRequested) throw new Error("RENDER_CANCELLED");
         if (renderError) throw renderError;
         encoder.close(); encoder = null;
 
@@ -12967,24 +12944,27 @@ function buildWebMFromChunks(encodedFrames, width, height, fps) {
         renderVideoPreview.src = renderVideoObjectUrl;
         renderVideoPreview.load();
 
-        renderPercent.textContent = "Empaquetando vídeo y fotogramas...";
+        renderPercent.textContent = "Creando ZIP del vídeo...";
         renderBarFill.style.width = "100%";
-        const zipBlob = await buildRenderZip(videoBlob, frameFiles, (done, total) => {
-            renderPercent.textContent = "Creando ZIP " + Math.floor(done / total * 100) + "%";
-        });
+        const zipBlob = await buildRenderZip(videoBlob, []);
         if (renderZipObjectUrl) URL.revokeObjectURL(renderZipObjectUrl);
         renderZipObjectUrl = URL.createObjectURL(zipBlob);
         downloadRenderBtn.href = renderZipObjectUrl;
         downloadRenderBtn.download = "Toaster1D_render.zip";
-        downloadRenderBtn.textContent = "Descargar ZIP (vídeo + fotogramas)";
+        downloadRenderBtn.textContent = "Descargar ZIP (solo vídeo)";
         downloadRenderBtn.setAttribute("type", "application/zip");
-        try { await saveVideoToGallery(videoBlob); }
+        try { await saveVideoToGallery(videoBlob, zipBlob); }
         catch (galleryError) { console.warn("No se pudo guardar en la galería:", galleryError); }
         renderResult.style.display = "flex";
     } catch (error) {
-        console.error("Error en el render offline:", error);
-        alert("No se pudo completar el render: " + (error && error.message ? error.message : "error desconocido"));
+        if (error && error.message === "RENDER_CANCELLED") {
+            renderPercent.textContent = "Renderizado cancelado";
+        } else {
+            console.error("Error en el render offline:", error);
+            alert("No se pudo completar el render: " + (error && error.message ? error.message : "error desconocido"));
+        }
     } finally {
+        cancelButton.disabled = false; cancelButton.textContent = "Cancelar renderizado";
         if (encoder) { try { encoder.close(); } catch (_) {} }
         waterFrameRenderActive = false;
         setHairRenderDensity(previousHairDensity);
