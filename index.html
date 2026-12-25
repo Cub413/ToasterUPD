@@ -12593,13 +12593,42 @@ async function convertRenderToMp4(inputBlob, onProgress) {
     if (inputBlob.type === "video/mp4") return inputBlob;
     if (!toasterFFmpegPromise) {
         toasterFFmpegPromise = (async () => {
-            const { FFmpeg } = await import("https://esm.sh/@ffmpeg/ffmpeg@0.12.10");
-            const { toBlobURL } = await import("https://esm.sh/@ffmpeg/util@0.12.1");
-            const ffmpeg = new FFmpeg();
-            const base = "https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd";
-            const coreURL = await toBlobURL(base + "/ffmpeg-core.js", "text/javascript");
-            const wasmURL = await toBlobURL(base + "/ffmpeg-core.wasm", "application/wasm");
-            await ffmpeg.load({ coreURL, wasmURL });
+            const version = "0.12.10";
+            const cdn = "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@" + version + "/dist/umd";
+            const coreBase = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd";
+            const blobFromURL = async (url, mime) => {
+                const response = await fetch(url);
+                if (!response.ok) throw new Error("No se pudo descargar el componente de conversión (" + response.status + ").");
+                return URL.createObjectURL(new Blob([await response.arrayBuffer()], { type: mime }));
+            };
+            // UMD + worker en Blob: evita que el navegador intente iniciar un Worker directamente desde esm.sh/CDN.
+            if (!window.FFmpegWASM || !window.FFmpegWASM.FFmpeg) {
+                let script = document.getElementById("toasterFFmpegUMD");
+                if (!script) {
+                    script = document.createElement("script");
+                    script.id = "toasterFFmpegUMD";
+                    script.src = cdn + "/ffmpeg.js";
+                    document.head.appendChild(script);
+                    await new Promise((resolve, reject) => {
+                        script.onload = resolve;
+                        script.onerror = () => reject(new Error("No se pudo cargar el motor FFmpeg."));
+                    });
+                }
+            }
+            const FFmpegClass = window.FFmpegWASM && window.FFmpegWASM.FFmpeg;
+            if (!FFmpegClass) throw new Error("La biblioteca FFmpeg no está disponible.");
+            const ffmpeg = new FFmpegClass();
+            const workerURL = await blobFromURL(cdn + "/814.ffmpeg.js", "text/javascript");
+            const coreURL = await blobFromURL(coreBase + "/ffmpeg-core.js", "text/javascript");
+            const wasmURL = await blobFromURL(coreBase + "/ffmpeg-core.wasm", "application/wasm");
+            try {
+                await ffmpeg.load({ classWorkerURL: workerURL, coreURL, wasmURL });
+            } catch (error) {
+                URL.revokeObjectURL(workerURL);
+                URL.revokeObjectURL(coreURL);
+                URL.revokeObjectURL(wasmURL);
+                throw error;
+            }
             return ffmpeg;
         })().catch(error => { toasterFFmpegPromise = null; throw error; });
     }
