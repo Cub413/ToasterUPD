@@ -1728,6 +1728,60 @@ button {
 #cancelRenderBtn{display:block;margin:18px auto 4px;padding:9px 22px;border:1px solid #a94b32;border-radius:7px;background:#8e3022;color:#fff;font-weight:600;cursor:pointer;}
 #cancelRenderBtn:active{transform:scale(.97);}
 
+/* Render UI — minimal, legible y adaptable a móvil */
+#renderOverlay{
+    background:rgba(5,7,10,.78);
+    backdrop-filter:blur(12px);
+    -webkit-backdrop-filter:blur(12px);
+    padding:20px;
+    box-sizing:border-box;
+}
+.renderProgressWindow{
+    width:min(390px,100%);
+    background:#15171b;
+    border:1px solid rgba(255,255,255,.09);
+    border-radius:16px;
+    box-shadow:0 24px 80px rgba(0,0,0,.58);
+    overflow:hidden;
+}
+.renderProgressWindow .renderHeader{
+    height:auto;
+    min-height:68px;
+    padding:15px 20px;
+    background:transparent;
+    border-bottom:1px solid rgba(255,255,255,.07);
+}
+.renderHeading{display:flex;flex-direction:column;gap:4px;}
+.renderEyebrow{font-size:9px;letter-spacing:2px;color:#858b95;font-weight:700;}
+.renderHeading strong{font-size:15px;letter-spacing:.1px;color:#f4f5f7;font-weight:650;}
+.renderLiveDot{
+    width:8px;height:8px;border-radius:50%;
+    background:#ff941f;box-shadow:0 0 12px rgba(255,148,31,.65);
+}
+.renderProgressBody{padding:22px 20px 18px;}
+.renderProgressTop{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+#renderStatusLabel{font-size:12px;color:#a6abb4;min-width:0;overflow-wrap:anywhere;}
+#renderPercent{margin:0;font-size:25px;line-height:1.1;font-weight:650;letter-spacing:-.8px;color:#fff;font-variant-numeric:tabular-nums;}
+#renderBar{
+    width:100%;height:3px;margin:19px 0 12px;
+    background:#303238;border-radius:99px;overflow:hidden;
+}
+#renderBarFill{
+    width:0%;height:100%;background:#ff941f;border-radius:99px;
+    box-shadow:0 0 9px rgba(255,148,31,.35);
+    transition:width .16s linear;
+}
+.renderHint{margin:0;color:#777e89;font-size:10px;line-height:1.5;}
+#cancelRenderBtn{
+    width:100%;margin:22px 0 0;padding:11px 14px;
+    border:1px solid rgba(255,255,255,.12);border-radius:9px;
+    background:#22252b;color:#e7e9ed;font-size:12px;font-weight:600;
+    cursor:pointer;transition:background .15s,border-color .15s;
+}
+#cancelRenderBtn:hover{background:#2b2f36;border-color:rgba(255,255,255,.22);}
+#cancelRenderBtn:disabled{opacity:.55;cursor:default;}
+
+
 #renderVideoPreview{
 
     width:calc(100% - 20px);
@@ -4791,17 +4845,24 @@ box-shadow:0 4px 12px rgba(0,0,0,.35);
     <div class="renderProgressWindow">
 
         <div class="renderHeader">
-
-            <span>Rendering Animation</span>
-
+            <div class="renderHeading">
+                <span class="renderEyebrow">TOASTER 1D</span>
+                <strong>Renderizando vídeo</strong>
+            </div>
+            <span class="renderLiveDot" aria-label="Render activo"></span>
         </div>
 
-        <div id="renderPercent">
-            0%
+        <div class="renderProgressBody">
+            <div class="renderProgressTop">
+                <span id="renderStatusLabel">Preparando escena</span>
+                <strong id="renderPercent">0%</strong>
+            </div>
+            <div id="renderBar" role="progressbar" aria-label="Progreso del renderizado" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div id="renderBarFill"></div>
+            </div>
+            <p class="renderHint">Puedes seguir esperando mientras Toaster procesa cada fotograma.</p>
+            <button id="cancelRenderBtn" type="button">Cancelar renderizado</button>
         </div>
-
-        <div id="renderBar"><div id="renderBarFill"></div></div>
-        <button id="cancelRenderBtn" type="button">Cancelar renderizado</button>
     </div>
 
 </div>
@@ -12651,7 +12712,7 @@ async function refreshVideoGallery() {
             downloadBtn.textContent = "Descargar";
             downloadBtn.addEventListener("click", async () => {
                 try {
-                    const zip = item.zipBlob || await buildRenderZip(item.blob, []);
+                    const zip = await buildRenderZip(item.blob, []);
                     const url = URL.createObjectURL(zip);
                     const link = document.createElement("a");
                     link.href = url;
@@ -12721,31 +12782,59 @@ videoGalleryOverlay.addEventListener("click", event => {
 // Empaqueta el vídeo y todos los PNG en un ZIP clásico sin dependencias externas.
 // Los PNG y el WebM ya están comprimidos, por eso se guardan sin volver a comprimir.
 async function buildRenderZip(videoBlob, frameFiles, onProgress) {
-    const files = [{ name: "Toaster1D_animation.webm", blob: videoBlob }];
-    if (files.length > 65535) throw new Error("Hay demasiados fotogramas para crear un ZIP estándar.");
-    const localParts = [], centralParts = [];
-    let offset = 0;
+    // El ZIP contiene exclusivamente el vídeo. Método STORE: evita recompresión
+    // y es compatible con extractores ZIP de Android y escritorio.
+    if (!(videoBlob instanceof Blob) || !videoBlob.size) {
+        throw new Error("No hay un vídeo válido para incluir en el ZIP.");
+    }
+    const fileName = "Toaster1D_animation.webm";
+    const name = new TextEncoder().encode(fileName);
+    const size = videoBlob.size;
+    if (size > 0xffffffff) {
+        throw new Error("El vídeo supera el límite de 4 GB del formato ZIP clásico.");
+    }
+
     const now = new Date();
     const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2);
-    const dosDate = ((Math.max(1980, now.getFullYear()) - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
-    for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        const name = new TextEncoder().encode(file.name);
-        const bytes = new Uint8Array(await file.blob.arrayBuffer());
-        if (bytes.length > 0xffffffff || offset > 0xffffffff) throw new Error("El ZIP supera el límite de 4 GB del formato ZIP estándar.");
-        const crc = makeCrc32(); crc.update(bytes); const checksum = crc.value();
-        const size = bytes.length;
-        const local = concatBytes([zipU32(0x04034b50), zipU16(20), zipU16(0x0800), zipU16(0), zipU16(dosTime), zipU16(dosDate), zipU32(checksum), zipU32(size), zipU32(size), zipU16(name.length), zipU16(0), name]);
-        localParts.push(local, file.blob);
-        const central = concatBytes([zipU32(0x02014b50), zipU16(20), zipU16(20), zipU16(0x0800), zipU16(0), zipU16(dosTime), zipU16(dosDate), zipU32(checksum), zipU32(size), zipU32(size), zipU16(name.length), zipU16(0), zipU16(0), zipU16(0), zipU32(0), zipU32(offset), name]);
-        centralParts.push(central);
-        offset += local.length + size;
-        onProgress?.(i + 1, files.length);
-    }
-    const centralDirectory = concatBytes(centralParts);
-    if (offset + centralDirectory.length > 0xffffffff) throw new Error("El ZIP supera el límite de 4 GB del formato ZIP estándar.");
-    const end = concatBytes([zipU32(0x06054b50), zipU16(0), zipU16(0), zipU16(files.length), zipU16(files.length), zipU32(centralDirectory.length), zipU32(offset), zipU16(0)]);
-    return new Blob([...localParts, centralDirectory, end], { type: "application/zip" });
+    const dosDate = ((Math.max(1980, now.getFullYear()) - 1980) << 9) |
+        ((now.getMonth() + 1) << 5) | now.getDate();
+
+    const bytes = new Uint8Array(await videoBlob.arrayBuffer());
+    const crc = makeCrc32();
+    crc.update(bytes);
+    const checksum = crc.value();
+
+    const localHeader = concatBytes([
+        zipU32(0x04034b50), // local file header
+        zipU16(20), zipU16(0), zipU16(0), // version, flags, STORE
+        zipU16(dosTime), zipU16(dosDate),
+        zipU32(checksum), zipU32(size), zipU32(size),
+        zipU16(name.length), zipU16(0), name
+    ]);
+
+    const centralHeader = concatBytes([
+        zipU32(0x02014b50), // central directory header
+        zipU16(20), zipU16(20), zipU16(0), zipU16(0),
+        zipU16(dosTime), zipU16(dosDate),
+        zipU32(checksum), zipU32(size), zipU32(size),
+        zipU16(name.length), zipU16(0), zipU16(0),
+        zipU16(0), zipU16(0), zipU32(0), zipU32(localHeader.length),
+        name
+    ]);
+
+    const endRecord = concatBytes([
+        zipU32(0x06054b50),
+        zipU16(0), zipU16(0),
+        zipU16(1), zipU16(1),
+        zipU32(centralHeader.length),
+        zipU32(localHeader.length + size),
+        zipU16(0)
+    ]);
+
+    onProgress?.(1, 1);
+    return new Blob([localHeader, bytes, centralHeader, endRecord], {
+        type: "application/zip"
+    });
 }
 
 function captureCanvasPng(canvas) {
@@ -12869,7 +12958,9 @@ document.getElementById("renderVideoBtn").onclick = async () => {
     const encodedFrames = [];
     let encoder = null;
     let renderError = null;
-    renderPercent.textContent = "Preparando motor offline...";
+    renderPercent.textContent = "0%";
+    const initialStatus = document.getElementById("renderStatusLabel");
+    if (initialStatus) initialStatus.textContent = "Preparando escena";
     renderBarFill.style.width = "0%";
     renderOverlay.style.display = "flex";
 
@@ -12927,7 +13018,10 @@ document.getElementById("renderVideoBtn").onclick = async () => {
             }
             const completed = frame - start + 1;
             const percent = Math.floor(completed / totalFrames * 100);
-            renderPercent.textContent = "Renderizando " + percent + "% · fotograma " + completed + "/" + totalFrames;
+            renderPercent.textContent = percent + "%";
+            const statusLabel = document.getElementById("renderStatusLabel");
+            if (statusLabel) statusLabel.textContent = "Fotograma " + completed + " de " + totalFrames;
+            renderBar.setAttribute("aria-valuenow", String(percent));
             renderBarFill.style.width = percent + "%";
             await new Promise(resolve => setTimeout(resolve, 0));
         }
@@ -12944,7 +13038,9 @@ document.getElementById("renderVideoBtn").onclick = async () => {
         renderVideoPreview.src = renderVideoObjectUrl;
         renderVideoPreview.load();
 
-        renderPercent.textContent = "Creando ZIP del vídeo...";
+        renderPercent.textContent = "100%";
+        const zipStatus = document.getElementById("renderStatusLabel");
+        if (zipStatus) zipStatus.textContent = "Preparando archivo ZIP";
         renderBarFill.style.width = "100%";
         const zipBlob = await buildRenderZip(videoBlob, []);
         if (renderZipObjectUrl) URL.revokeObjectURL(renderZipObjectUrl);
@@ -12958,7 +13054,9 @@ document.getElementById("renderVideoBtn").onclick = async () => {
         renderResult.style.display = "flex";
     } catch (error) {
         if (error && error.message === "RENDER_CANCELLED") {
-            renderPercent.textContent = "Renderizado cancelado";
+            renderPercent.textContent = "Cancelado";
+            const cancelledStatus = document.getElementById("renderStatusLabel");
+            if (cancelledStatus) cancelledStatus.textContent = "Renderizado cancelado";
         } else {
             console.error("Error en el render offline:", error);
             alert("No se pudo completar el render: " + (error && error.message ? error.message : "error desconocido"));
