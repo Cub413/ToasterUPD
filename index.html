@@ -12586,68 +12586,18 @@ renderer.domElement.addEventListener("click", function () {
 let renderVideoObjectUrl = null;
 let renderZipObjectUrl = null;
 
-// Convierte el WebM generado por el render en un MP4 H.264 real usando FFmpeg.wasm.
-let toasterFFmpegPromise = null;
-async function convertRenderToMp4(inputBlob, onProgress) {
-    if (!(inputBlob instanceof Blob) || !inputBlob.size) throw new Error("No hay un vídeo válido para convertir.");
-    if (inputBlob.type === "video/mp4") return inputBlob;
-    if (!toasterFFmpegPromise) {
-        toasterFFmpegPromise = (async () => {
-            const version = "0.12.10";
-            const cdn = "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@" + version + "/dist/umd";
-            const coreBase = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd";
-            const blobFromURL = async (url, mime) => {
-                const response = await fetch(url);
-                if (!response.ok) throw new Error("No se pudo descargar el componente de conversión (" + response.status + ").");
-                return URL.createObjectURL(new Blob([await response.arrayBuffer()], { type: mime }));
-            };
-            // UMD + worker en Blob: evita que el navegador intente iniciar un Worker directamente desde esm.sh/CDN.
-            if (!window.FFmpegWASM || !window.FFmpegWASM.FFmpeg) {
-                let script = document.getElementById("toasterFFmpegUMD");
-                if (!script) {
-                    script = document.createElement("script");
-                    script.id = "toasterFFmpegUMD";
-                    script.src = cdn + "/ffmpeg.js";
-                    document.head.appendChild(script);
-                    await new Promise((resolve, reject) => {
-                        script.onload = resolve;
-                        script.onerror = () => reject(new Error("No se pudo cargar el motor FFmpeg."));
-                    });
-                }
-            }
-            const FFmpegClass = window.FFmpegWASM && window.FFmpegWASM.FFmpeg;
-            if (!FFmpegClass) throw new Error("La biblioteca FFmpeg no está disponible.");
-            const ffmpeg = new FFmpegClass();
-            const workerURL = await blobFromURL(cdn + "/814.ffmpeg.js", "text/javascript");
-            const coreURL = await blobFromURL(coreBase + "/ffmpeg-core.js", "text/javascript");
-            const wasmURL = await blobFromURL(coreBase + "/ffmpeg-core.wasm", "application/wasm");
-            try {
-                await ffmpeg.load({ classWorkerURL: workerURL, coreURL, wasmURL });
-            } catch (error) {
-                URL.revokeObjectURL(workerURL);
-                URL.revokeObjectURL(coreURL);
-                URL.revokeObjectURL(wasmURL);
-                throw error;
-            }
-            return ffmpeg;
-        })().catch(error => { toasterFFmpegPromise = null; throw error; });
+// MP4 nativo mediante WebCodecs + mp4-muxer. No usa FFmpeg, Workers ni WASM.
+let toasterMp4MuxerModulePromise = null;
+async function getToasterMp4Muxer(){
+    if(!toasterMp4MuxerModulePromise){
+        toasterMp4MuxerModulePromise = import("https://esm.sh/mp4-muxer@5.2.2")
+            .catch(error => { toasterMp4MuxerModulePromise = null; throw new Error("No se pudo cargar el empaquetador MP4: " + (error.message || error)); });
     }
-    const ffmpeg = await toasterFFmpegPromise;
-    const inputName = "toaster_input_" + Date.now() + ".webm";
-    const outputName = "toaster_output_" + Date.now() + ".mp4";
-    const progressHandler = ({ progress }) => { if (onProgress) onProgress(Math.max(0, Math.min(100, Math.round(progress * 100)))); };
-    ffmpeg.on("progress", progressHandler);
-    try {
-        await ffmpeg.writeFile(inputName, new Uint8Array(await inputBlob.arrayBuffer()));
-        await ffmpeg.exec(["-i", inputName, "-map", "0:v:0", "-map", "0:a?", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", outputName]);
-        const data = await ffmpeg.readFile(outputName);
-        if (!data || !data.length) throw new Error("FFmpeg no produjo un MP4 válido.");
-        return new Blob([data], { type: "video/mp4" });
-    } finally {
-        ffmpeg.off("progress", progressHandler);
-        try { await ffmpeg.deleteFile(inputName); } catch (_) {}
-        try { await ffmpeg.deleteFile(outputName); } catch (_) {}
-    }
+    return toasterMp4MuxerModulePromise;
+}
+async function convertRenderToMp4(inputBlob){
+    if(inputBlob instanceof Blob && inputBlob.type === "video/mp4") return inputBlob;
+    throw new Error("Este vídeo antiguo está en WEBM. Genera un nuevo render para obtener MP4 directamente.");
 }
 
 // Persist generated WebM files in IndexedDB so the gallery survives app restarts.
@@ -12752,7 +12702,7 @@ async function refreshVideoGallery() {
             const info = document.createElement("div");
             info.className = "galleryItemInfo";
             const name = document.createElement("strong");
-            name.textContent = item.name || "Vídeo Toaster 1D.webm";
+            name.textContent = item.name || "Vídeo Toaster 1D.mp4";
             const date = document.createElement("small");
             date.textContent = new Date(item.createdAt).toLocaleString();
             info.append(name, date);
@@ -12775,7 +12725,7 @@ async function refreshVideoGallery() {
             downloadBtn.textContent = "Descargar";
             downloadBtn.addEventListener("click", async () => {
                 try {
-                    const mp4 = await convertRenderToMp4(item.blob, percent => { downloadBtn.textContent = "Convirtiendo " + percent + "%"; });
+                    const mp4 = await convertRenderToMp4(item.blob);
                     const url = URL.createObjectURL(mp4);
                     const link = document.createElement("a");
                     link.href = url;
@@ -12851,7 +12801,7 @@ async function buildRenderZip(videoBlob, frameFiles, onProgress) {
     if (!(videoBlob instanceof Blob) || !videoBlob.size) {
         throw new Error("No hay un vídeo válido para incluir en el ZIP.");
     }
-    const fileName = "Toaster1D_animation.webm";
+    const fileName = "Toaster1D_render.mp4";
     const name = new TextEncoder().encode(fileName);
     const size = videoBlob.size;
     if (size > 0xffffffff) {
@@ -12953,44 +12903,6 @@ function ebmlJoin(parts) {
     for (const part of parts) { out.set(part, offset); offset += part.length; }
     return out;
 }
-function buildWebMFromChunks(encodedFrames, width, height, fps) {
-    if (!encodedFrames.length) throw new Error("El codificador no produjo fotogramas.");
-    const ebmlHeader = ebmlBytes("1A45DFA3", ebmlJoin([
-        ebmlUint("4286", 1), ebmlUint("42F7", 1), ebmlUint("42F2", 4),
-        ebmlUint("42F3", 8), ebmlText("4282", "webm"),
-        ebmlUint("4287", 4), ebmlUint("4285", 2)
-    ]));
-    const durationMs = encodedFrames.length * 1000 / fps;
-    const info = ebmlBytes("1549A966", ebmlJoin([
-        ebmlUint("2AD7B1", 1000000),
-        ebmlText("4D80", "Toaster 1D Offline Renderer"),
-        ebmlText("5741", "Toaster 1D"),
-        ebmlFloat("4489", durationMs)
-    ]));
-    const video = ebmlBytes("E0", ebmlJoin([
-        ebmlUint("B0", width), ebmlUint("BA", height)
-    ]));
-    const track = ebmlBytes("AE", ebmlJoin([
-        ebmlUint("D7", 1), ebmlUint("73C5", 1), ebmlUint("83", 1),
-        ebmlText("86", "V_VP8"), ebmlUint("23E383", Math.round(1000000000 / fps)), video
-    ]));
-    const tracks = ebmlBytes("1654AE6B", track);
-    const clusters = [];
-    for (const frame of encodedFrames) {
-        const timeMs = Math.max(0, Math.round(frame.timestamp / 1000));
-        const block = new Uint8Array(4 + frame.data.length);
-        block[0] = 0x81; // track 1
-        block[1] = 0; block[2] = 0; // relative timecode: 0
-        block[3] = frame.type === "key" ? 0x80 : 0;
-        block.set(frame.data, 4);
-        clusters.push(ebmlBytes("1F43B675", ebmlJoin([
-            ebmlUint("E7", timeMs), ebmlBytes("A3", block)
-        ])));
-    }
-    const segment = ebmlBytes("18538067", ebmlJoin([info, tracks, ...clusters]));
-    return new Blob([ebmlHeader, segment], { type: "video/webm" });
-}
-
 let renderCancelRequested = false;
 document.getElementById("cancelRenderBtn").addEventListener("click", () => {
     renderCancelRequested = true;
@@ -13019,8 +12931,8 @@ document.getElementById("renderVideoBtn").onclick = async () => {
     renderCancelRequested = false;
     const cancelButton = document.getElementById("cancelRenderBtn");
     cancelButton.disabled = false; cancelButton.textContent = "Cancelar renderizado";
-    const encodedFrames = [];
     let encoder = null;
+    let mp4Muxer = null;
     let renderError = null;
     renderPercent.textContent = "0%";
     const initialStatus = document.getElementById("renderStatusLabel");
@@ -13032,22 +12944,29 @@ document.getElementById("renderVideoBtn").onclick = async () => {
         const width = renderer.domElement.width;
         const height = renderer.domElement.height;
         if (!width || !height) throw new Error("La resolución del viewport no es válida.");
+        const { Muxer, ArrayBufferTarget } = await getToasterMp4Muxer();
+        mp4Muxer = new Muxer({
+            target: new ArrayBufferTarget(),
+            video: { codec: "avc", width, height, frameRate: renderFps },
+            fastStart: "in-memory"
+        });
         const config = {
-            codec: "vp8", width, height,
+            codec: "avc1.42001f", width, height,
             bitrate: Math.max(2500000, Math.min(30000000, width * height * renderFps * 0.12)),
             framerate: renderFps,
-            latencyMode: "quality"
+            latencyMode: "quality",
+            hardwareAcceleration: "prefer-hardware"
         };
-        const support = await VideoEncoder.isConfigSupported(config);
-        if (!support || !support.supported) throw new Error("Este dispositivo no admite codificación VP8 mediante WebCodecs.");
+        let support = await VideoEncoder.isConfigSupported(config);
+        if (!support || !support.supported) {
+            config.codec = "avc1.42E01E";
+            support = await VideoEncoder.isConfigSupported(config);
+        }
+        if (!support || !support.supported) throw new Error("Este dispositivo no admite codificación H.264/MP4 mediante WebCodecs. Prueba Chrome actualizado.");
 
         encoder = new VideoEncoder({
-            output(chunk) {
-                const data = new Uint8Array(chunk.byteLength);
-                chunk.copyTo(data);
-                encodedFrames.push({ data, timestamp: chunk.timestamp, type: chunk.type });
-            },
-            error(error) { renderError = error || new Error("Error al codificar el vídeo."); }
+            output(chunk, metadata) { mp4Muxer.addVideoChunk(chunk, metadata); },
+            error(error) { renderError = error || new Error("Error al codificar el vídeo H.264."); }
         });
         encoder.configure(support.config || config);
 
@@ -13094,16 +13013,14 @@ document.getElementById("renderVideoBtn").onclick = async () => {
         if (renderError) throw renderError;
         encoder.close(); encoder = null;
 
-        const videoBlob = buildWebMFromChunks(encodedFrames, width, height, renderFps);
-        if (!videoBlob.size) throw new Error("El vídeo se generó vacío.");
-        renderPercent.textContent = "Convirtiendo a MP4...";
+        if (renderError) throw renderError;
         const mp4Status = document.getElementById("renderStatusLabel");
-        if (mp4Status) mp4Status.textContent = "Convirtiendo vídeo a MP4";
-        renderBarFill.style.width = "100%";
-        const mp4Blob = await convertRenderToMp4(videoBlob, percent => {
-            renderPercent.textContent = percent + "%";
-            if (mp4Status) mp4Status.textContent = "Codificando MP4 H.264";
-        });
+        if (mp4Status) mp4Status.textContent = "Finalizando archivo MP4";
+        renderPercent.textContent = "Finalizando MP4...";
+        mp4Muxer.finalize();
+        const mp4Buffer = mp4Muxer.target.buffer;
+        if (!mp4Buffer || !mp4Buffer.byteLength) throw new Error("El empaquetador no produjo un MP4 válido.");
+        const mp4Blob = new Blob([mp4Buffer], { type: "video/mp4" });
         if (renderVideoObjectUrl) URL.revokeObjectURL(renderVideoObjectUrl);
         renderVideoObjectUrl = URL.createObjectURL(mp4Blob);
         renderVideoPreview.pause();
@@ -13130,6 +13047,7 @@ document.getElementById("renderVideoBtn").onclick = async () => {
     } finally {
         cancelButton.disabled = false; cancelButton.textContent = "Cancelar renderizado";
         if (encoder) { try { encoder.close(); } catch (_) {} }
+        mp4Muxer = null;
         waterFrameRenderActive = false;
         setHairRenderDensity(previousHairDensity);
         const densityControl = document.getElementById("hairViewportDensity");
