@@ -3977,7 +3977,7 @@ input, textarea, button, select{
         <img src="archivos/toastertext.png">
       </div>
 
-<div class="version2" id="appVersion">v 1.08.08</div>
+<div class="version2" id="appVersion">v 1.08.09</div>
 
 <div id="updateModal" class="updateModal hidden">
     <div class="updateBox">
@@ -12553,6 +12553,7 @@ renderOverlay.addEventListener("click", (e) => {
     }
 });
 let renderVideoObjectUrl = null;
+let renderZipObjectUrl = null;
 
 // Persist generated WebM files in IndexedDB so the gallery survives app restarts.
 const VIDEO_GALLERY_DB = "Toaster1DVideoGallery";
@@ -12745,168 +12746,257 @@ videoGalleryOverlay.addEventListener("click", event => {
 });
 
 
-document.getElementById("renderVideoBtn").onclick = async () => {
-    renderMenu.style.display = "none";
+// Empaqueta el vídeo y todos los PNG en un ZIP clásico sin dependencias externas.
+// Los PNG y el WebM ya están comprimidos, por eso se guardan sin volver a comprimir.
+async function buildRenderZip(videoBlob, frameFiles, onProgress) {
+    const files = [{ name: "Toaster1D_animation.webm", blob: videoBlob }, ...frameFiles.map(f => ({ name: "all frames/" + f.name, blob: f.blob }))];
+    if (files.length > 65535) throw new Error("Hay demasiados fotogramas para crear un ZIP estándar.");
+    const localParts = [], centralParts = [];
+    let offset = 0;
+    const now = new Date();
+    const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2);
+    const dosDate = ((Math.max(1980, now.getFullYear()) - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+    for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const name = new TextEncoder().encode(file.name);
+        const bytes = new Uint8Array(await file.blob.arrayBuffer());
+        if (bytes.length > 0xffffffff || offset > 0xffffffff) throw new Error("El ZIP supera el límite de 4 GB del formato ZIP estándar.");
+        const crc = makeCrc32(); crc.update(bytes); const checksum = crc.value();
+        const size = bytes.length;
+        const local = concatBytes([zipU32(0x04034b50), zipU16(20), zipU16(0x0800), zipU16(0), zipU16(dosTime), zipU16(dosDate), zipU32(checksum), zipU32(size), zipU32(size), zipU16(name.length), zipU16(0), name]);
+        localParts.push(local, file.blob);
+        const central = concatBytes([zipU32(0x02014b50), zipU16(20), zipU16(20), zipU16(0x0800), zipU16(0), zipU16(dosTime), zipU16(dosDate), zipU32(checksum), zipU32(size), zipU32(size), zipU16(name.length), zipU16(0), zipU16(0), zipU16(0), zipU32(0), zipU32(offset), name]);
+        centralParts.push(central);
+        offset += local.length + size;
+        onProgress?.(i + 1, files.length);
+    }
+    const centralDirectory = concatBytes(centralParts);
+    if (offset + centralDirectory.length > 0xffffffff) throw new Error("El ZIP supera el límite de 4 GB del formato ZIP estándar.");
+    const end = concatBytes([zipU32(0x06054b50), zipU16(0), zipU16(0), zipU16(files.length), zipU16(files.length), zipU32(centralDirectory.length), zipU32(offset), zipU16(0)]);
+    return new Blob([...localParts, centralDirectory, end], { type: "application/zip" });
+}
 
+function captureCanvasPng(canvas) {
+    return new Promise((resolve, reject) => {
+        if (!canvas || typeof canvas.toBlob !== "function") return reject(new Error("Este navegador no permite guardar los fotogramas PNG."));
+        canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("No se pudo capturar uno de los fotogramas PNG.")), "image/png");
+    });
+}
+
+/* ========================= */
+/* OFFLINE RENDERER - WEBCodecs + WebM */
+/* Cada frame recibe un timestamp matemático, no el tiempo real del dispositivo. */
+/* ========================= */
+function ebmlBytes(id, data) {
+    const idBytes = typeof id === "string"
+        ? Uint8Array.from(id.match(/../g).map(v => parseInt(v, 16)))
+        : id;
+    const n = data.length;
+    let sizeLength = 1;
+    while (sizeLength < 8 && n >= Math.pow(2, 7 * sizeLength) - 1) sizeLength++;
+    const sizeValue = n + Math.pow(2, 7 * sizeLength);
+    const sizeBytes = new Uint8Array(sizeLength);
+    let value = sizeValue;
+    for (let i = sizeLength - 1; i >= 0; i--) {
+        sizeBytes[i] = value & 255;
+        value = Math.floor(value / 256);
+    }
+    const out = new Uint8Array(idBytes.length + sizeBytes.length + n);
+    out.set(idBytes, 0);
+    out.set(sizeBytes, idBytes.length);
+    out.set(data, idBytes.length + sizeBytes.length);
+    return out;
+}
+function ebmlUint(id, value) {
+    let v = Math.max(0, Math.floor(value));
+    const a = [];
+    do { a.unshift(v & 255); v = Math.floor(v / 256); } while (v > 0);
+    return ebmlBytes(id, new Uint8Array(a));
+}
+function ebmlText(id, value) {
+    return ebmlBytes(id, new TextEncoder().encode(value));
+}
+function ebmlFloat(id, value) {
+    const a = new Uint8Array(8);
+    new DataView(a.buffer).setFloat64(0, value, false);
+    return ebmlBytes(id, a);
+}
+function ebmlJoin(parts) {
+    const length = parts.reduce((n, p) => n + p.length, 0);
+    const out = new Uint8Array(length);
+    let offset = 0;
+    for (const part of parts) { out.set(part, offset); offset += part.length; }
+    return out;
+}
+function buildWebMFromChunks(encodedFrames, width, height, fps) {
+    if (!encodedFrames.length) throw new Error("El codificador no produjo fotogramas.");
+    const ebmlHeader = ebmlBytes("1A45DFA3", ebmlJoin([
+        ebmlUint("4286", 1), ebmlUint("42F7", 1), ebmlUint("42F2", 4),
+        ebmlUint("42F3", 8), ebmlText("4282", "webm"),
+        ebmlUint("4287", 4), ebmlUint("4285", 2)
+    ]));
+    const durationMs = encodedFrames.length * 1000 / fps;
+    const info = ebmlBytes("1549A966", ebmlJoin([
+        ebmlUint("2AD7B1", 1000000),
+        ebmlText("4D80", "Toaster 1D Offline Renderer"),
+        ebmlText("5741", "Toaster 1D"),
+        ebmlFloat("4489", durationMs)
+    ]));
+    const video = ebmlBytes("E0", ebmlJoin([
+        ebmlUint("B0", width), ebmlUint("BA", height)
+    ]));
+    const track = ebmlBytes("AE", ebmlJoin([
+        ebmlUint("D7", 1), ebmlUint("73C5", 1), ebmlUint("83", 1),
+        ebmlText("86", "V_VP8"), ebmlUint("23E383", Math.round(1000000000 / fps)), video
+    ]));
+    const tracks = ebmlBytes("1654AE6B", track);
+    const clusters = [];
+    for (const frame of encodedFrames) {
+        const timeMs = Math.max(0, Math.round(frame.timestamp / 1000));
+        const block = new Uint8Array(4 + frame.data.length);
+        block[0] = 0x81; // track 1
+        block[1] = 0; block[2] = 0; // relative timecode: 0
+        block[3] = frame.type === "key" ? 0x80 : 0;
+        block.set(frame.data, 4);
+        clusters.push(ebmlBytes("1F43B675", ebmlJoin([
+            ebmlUint("E7", timeMs), ebmlBytes("A3", block)
+        ])));
+    }
+    const segment = ebmlBytes("18538067", ebmlJoin([info, tracks, ...clusters]));
+    return new Blob([ebmlHeader, segment], { type: "video/webm" });
+}
+
+ document.getElementById("renderVideoBtn").onclick = async () => {
+    renderMenu.style.display = "none";
     const fpsValue = Number.parseInt(fpsInput.value, 10);
     const startValue = Number.parseInt(startInput.value, 10);
     const endValue = Number.parseInt(endInput.value, 10);
-
     const renderFps = Number.isFinite(fpsValue) ? Math.min(60, Math.max(1, fpsValue)) : 24;
     const start = Number.isFinite(startValue) ? Math.max(0, startValue) : 0;
     const end = Number.isFinite(endValue) ? endValue : start;
-
-    if (end < start) {
-        alert("El frame final no puede ser menor que el frame inicial.");
-        return;
-    }
-
-    if (!renderer || !renderer.domElement || typeof renderer.domElement.captureStream !== "function") {
-        alert("Este navegador no permite exportar vídeo desde el canvas. Prueba con una versión actualizada de Chrome o Appilix.");
-        return;
-    }
-
-    if (typeof MediaRecorder === "undefined") {
-        alert("La exportación de vídeo no está disponible en este navegador.");
+    if (end < start) { alert("El frame final no puede ser menor que el inicial."); return; }
+    if (!renderer || !renderer.domElement) { alert("No se encontró el motor gráfico de la escena."); return; }
+    if (typeof VideoEncoder === "undefined" || typeof VideoFrame === "undefined") {
+        alert("Este navegador no admite WebCodecs. Actualiza Chrome o utiliza un navegador compatible para el renderizado offline.");
         return;
     }
 
     const previousFrame = currentFrame;
     const previousViewportMode = viewportMode;
-    let stream = null;
-    let recorder = null;
-    let frameTrack = null;
-    const chunks = [];
-
-    renderPercent.textContent = "0%";
+    const previousHairDensity = hairViewportDensity;
+    const frameFiles = [];
+    const encodedFrames = [];
+    let encoder = null;
+    let renderError = null;
+    renderPercent.textContent = "Preparando motor offline...";
     renderBarFill.style.width = "0%";
     renderOverlay.style.display = "flex";
 
     try {
-        // Render final: mostrar el 100% de los cabellos de todos los objetos.
+        const width = renderer.domElement.width;
+        const height = renderer.domElement.height;
+        if (!width || !height) throw new Error("La resolución del viewport no es válida.");
+        const config = {
+            codec: "vp8", width, height,
+            bitrate: Math.max(2500000, Math.min(30000000, width * height * renderFps * 0.12)),
+            framerate: renderFps,
+            latencyMode: "quality"
+        };
+        const support = await VideoEncoder.isConfigSupported(config);
+        if (!support || !support.supported) throw new Error("Este dispositivo no admite codificación VP8 mediante WebCodecs.");
+
+        encoder = new VideoEncoder({
+            output(chunk) {
+                const data = new Uint8Array(chunk.byteLength);
+                chunk.copyTo(data);
+                encodedFrames.push({ data, timestamp: chunk.timestamp, type: chunk.type });
+            },
+            error(error) { renderError = error || new Error("Error al codificar el vídeo."); }
+        });
+        encoder.configure(support.config || config);
+
         setHairRenderDensity(100);
-        // Preparar la escena una sola vez. Cada imagen se captura manualmente
-        // después de aplicar su frame, sin depender del ritmo del preview.
         setViewportMode("render");
         waterFrameRenderActive = true;
-
-        // 0 = captura manual. No se graba continuamente el canvas.
-        stream = renderer.domElement.captureStream(0);
-        frameTrack = stream.getVideoTracks()[0];
-
-        if (!frameTrack || typeof frameTrack.requestFrame !== "function") {
-            throw new Error("Este navegador no admite captura manual fotograma por fotograma.");
-        }
-
-        const mimeCandidates = [
-            "video/webm;codecs=vp9",
-            "video/webm;codecs=vp8",
-            "video/webm"
-        ];
-        const supportedMime = mimeCandidates.find(type =>
-            typeof MediaRecorder.isTypeSupported !== "function" || MediaRecorder.isTypeSupported(type)
-        );
-
-        recorder = supportedMime
-            ? new MediaRecorder(stream, { mimeType: supportedMime })
-            : new MediaRecorder(stream);
-
-        const recordingFinished = new Promise((resolve, reject) => {
-            recorder.ondataavailable = event => {
-                if (event.data && event.data.size > 0) chunks.push(event.data);
-            };
-            recorder.onstop = resolve;
-            recorder.onerror = event => reject(event.error || new Error("Falló la codificación del vídeo."));
-        });
-
-        recorder.start();
-
         const totalFrames = end - start + 1;
-        const frameDuration = 1000 / renderFps;
-        let nextFrameTime = performance.now();
+        const frameDurationUs = Math.round(1000000 / renderFps);
 
         for (let frame = start; frame <= end; frame++) {
-            // Evaluar la animación directamente en el número de frame.
-            // El tiempo que tarde el dispositivo en dibujar no cambia la pose.
+            if (renderError) throw renderError;
             currentFrame = frame;
-            updateTimelineFrame();
-            // Advance water from the exact timeline frame, independently of
-            // device speed or requestAnimationFrame timing.
             updateWaterForFrame(frame, renderFps);
+            // Esta función evalúa la animación en el frame exacto y dibuja la escena.
+            updateTimelineFrame();
 
-            // Dar al navegador la oportunidad de terminar el dibujo y después
-            // solicitar exactamente una captura del canvas ya renderizado.
-            await new Promise(resolve =>
-                requestAnimationFrame(() => requestAnimationFrame(resolve))
-            );
-            frameTrack.requestFrame();
+            const timestamp = (frame - start) * frameDurationUs;
+            const videoFrame = new VideoFrame(renderer.domElement, {
+                timestamp,
+                duration: frameDurationUs
+            });
+            encoder.encode(videoFrame, { keyFrame: ((frame - start) % Math.max(1, renderFps * 2) === 0) });
+            videoFrame.close();
 
-            const completed = frame - start + 1;
-            const percent = Math.floor((completed / totalFrames) * 100);
-            renderPercent.textContent = percent + "%";
-            renderBarFill.style.width = percent + "%";
+            const framePng = await captureCanvasPng(renderer.domElement);
+            frameFiles.push({
+                name: "frame_" + String(frame).padStart(6, "0") + ".png",
+                blob: framePng
+            });
 
-            // Mantener el ritmo de salida cuando el render termina a tiempo.
-            // Si un frame tarda más, se continúa sin saltarlo ni duplicarlo.
-            nextFrameTime += frameDuration;
-            const wait = nextFrameTime - performance.now();
-            if (wait > 0 && frame < end) {
-                await new Promise(resolve => setTimeout(resolve, wait));
+            // Evitar llenar la cola del codificador y permitir actualizar la interfaz.
+            if (encoder.encodeQueueSize > 4) {
+                await new Promise(resolve => {
+                    const check = () => encoder.encodeQueueSize <= 2 ? resolve() : setTimeout(check, 10);
+                    check();
+                });
             }
+            const completed = frame - start + 1;
+            const percent = Math.floor(completed / totalFrames * 100);
+            renderPercent.textContent = "Renderizando " + percent + "% · fotograma " + completed + "/" + totalFrames;
+            renderBarFill.style.width = percent + "%";
+            await new Promise(resolve => setTimeout(resolve, 0));
         }
+        await encoder.flush();
+        if (renderError) throw renderError;
+        encoder.close(); encoder = null;
 
-        // Permitir que MediaRecorder reciba la última captura antes de cerrar.
-        await new Promise(resolve => setTimeout(resolve, Math.max(50, frameDuration)));
-        recorder.stop();
-        await recordingFinished;
-
-        const videoType = recorder.mimeType || "video/webm";
-        const videoBlob = new Blob(chunks, { type: videoType });
-        if (!videoBlob.size) {
-            throw new Error("El vídeo se generó vacío. Intenta renderizar menos frames.");
-        }
-
+        const videoBlob = buildWebMFromChunks(encodedFrames, width, height, renderFps);
+        if (!videoBlob.size) throw new Error("El vídeo se generó vacío.");
         if (renderVideoObjectUrl) URL.revokeObjectURL(renderVideoObjectUrl);
         renderVideoObjectUrl = URL.createObjectURL(videoBlob);
-
         renderVideoPreview.pause();
         renderVideoPreview.src = renderVideoObjectUrl;
         renderVideoPreview.load();
 
-        downloadRenderBtn.href = renderVideoObjectUrl;
-        downloadRenderBtn.download = "Toaster1D_animation.webm";
-        downloadRenderBtn.textContent = "Descargar vídeo";
-        downloadRenderBtn.setAttribute("type", "video/webm");
-
-        try {
-            await saveVideoToGallery(videoBlob);
-        } catch (galleryError) {
-            console.warn("El vídeo se generó, pero no se pudo guardar en la galería:", galleryError);
-        }
-
+        renderPercent.textContent = "Empaquetando vídeo y fotogramas...";
+        renderBarFill.style.width = "100%";
+        const zipBlob = await buildRenderZip(videoBlob, frameFiles, (done, total) => {
+            renderPercent.textContent = "Creando ZIP " + Math.floor(done / total * 100) + "%";
+        });
+        if (renderZipObjectUrl) URL.revokeObjectURL(renderZipObjectUrl);
+        renderZipObjectUrl = URL.createObjectURL(zipBlob);
+        downloadRenderBtn.href = renderZipObjectUrl;
+        downloadRenderBtn.download = "Toaster1D_render.zip";
+        downloadRenderBtn.textContent = "Descargar ZIP (vídeo + fotogramas)";
+        downloadRenderBtn.setAttribute("type", "application/zip");
+        try { await saveVideoToGallery(videoBlob); }
+        catch (galleryError) { console.warn("No se pudo guardar en la galería:", galleryError); }
         renderResult.style.display = "flex";
     } catch (error) {
-        console.error("Error al exportar vídeo:", error);
-        alert("No se pudo exportar el vídeo: " + (error && error.message ? error.message : "error desconocido"));
+        console.error("Error en el render offline:", error);
+        alert("No se pudo completar el render: " + (error && error.message ? error.message : "error desconocido"));
     } finally {
-        if (recorder && recorder.state !== "inactive") {
-            try { recorder.stop(); } catch (_) {}
-        }
-        if (stream) stream.getTracks().forEach(track => track.stop());
+        if (encoder) { try { encoder.close(); } catch (_) {} }
         waterFrameRenderActive = false;
-        // Restaurar la densidad elegida para el viewport al terminar el render.
-        setHairRenderDensity(hairViewportDensity);
-        const densityControl=document.getElementById("hairViewportDensity");
-        if(densityControl) densityControl.value=String(hairViewportDensity);
-
+        setHairRenderDensity(previousHairDensity);
+        const densityControl = document.getElementById("hairViewportDensity");
+        if (densityControl) densityControl.value = String(previousHairDensity);
         currentFrame = previousFrame;
-        if (typeof setViewportMode === "function" && previousViewportMode) {
-            setViewportMode(previousViewportMode);
-        }
+        if (typeof setViewportMode === "function" && previousViewportMode) setViewportMode(previousViewportMode);
         if (typeof updateTimelineFrame === "function") updateTimelineFrame();
         renderOverlay.style.display = "none";
     }
 };
+
 const presetsBtn =
     document.getElementById("presetsBtn");
 
