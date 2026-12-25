@@ -2709,38 +2709,47 @@ height:260px;
     background:#ff9900;
 }
 #projectMenu{
-
-    position:absolute;
-
-    top:50px;
-    left:10px;
-
-    width:160px;
-
-    background:#1a1a1a;
-
-    border:1px solid #333;
-
-    border-radius:10px;
-
-    overflow:hidden;
-
+    position:fixed;
+    top:50%;
+    left:50%;
+    transform:translate(-50%,-50%);
+    width:min(320px,calc(100vw - 36px));
+    max-height:calc(100dvh - 48px);
+    overflow:auto;
+    overscroll-behavior:contain;
+    padding:8px;
+    background:linear-gradient(160deg,#252b35,#15191f);
+    border:1px solid #596575;
+    border-radius:16px;
     display:none;
-
     z-index:99999;
-
-    box-shadow:
-        0 10px 30px rgba(0,0,0,.4);
-
+    box-shadow:0 22px 70px rgba(0,0,0,.72),0 0 0 100vmax rgba(0,0,0,.48);
+    animation:projectMenuPop .16s ease-out;
+}
+#projectMenu::before{
+    content:"PROYECTO";
+    display:block;
+    padding:10px 12px 12px;
+    color:#9eabbc;
+    font-size:10px;
+    font-weight:800;
+    letter-spacing:1.6px;
+    border-bottom:1px solid #3b4552;
+    margin-bottom:5px;
+}
+@keyframes projectMenuPop{
+    from{opacity:0;transform:translate(-50%,-47%) scale(.97)}
+    to{opacity:1;transform:translate(-50%,-50%) scale(1)}
 }
 
 .projectMenuItem{
 
-    padding:12px;
-
+    padding:14px 13px;
+    min-height:46px;
     color:white;
-
-    font-size:13px;
+    font-size:14px;
+    font-weight:600;
+    border-radius:10px;
 
     cursor:pointer;
 
@@ -2756,8 +2765,7 @@ height:260px;
 
 .projectMenuItem:hover{
 
-    background:#2a2a2a;
-
+    background:#354252;
 }
 
 #settingsPanel{
@@ -3906,6 +3914,29 @@ input, textarea, button, select{
  #paintStudio .psSide>.psPreview:nth-child(2){max-height:72px;overflow:auto}
 }
 \n</style>
+
+<style>
+#hairLabPanel{display:none;position:fixed;inset:0;z-index:10030;width:100vw;height:100vh;max-height:100dvh;overflow:hidden;background:#17191d;color:#eee;font:13px Arial;box-sizing:border-box;padding:12px;}
+#hairLabPanel .hairHeader{height:42px;display:flex;align-items:center;justify-content:space-between;padding:0 8px 8px;border-bottom:1px solid #41444a;box-sizing:border-box}
+#hairLabPanel .hairWorkspace{height:calc(100% - 50px);display:grid;grid-template-columns:minmax(220px, min(24vw,310px)) minmax(0,1fr) minmax(240px,min(25vw,330px));gap:12px;padding-top:12px;box-sizing:border-box;min-height:0}
+#hairLabPanel .hairSide{background:#22252a;border:1px solid #41444a;border-radius:10px;padding:12px;overflow:auto;min-width:0}
+#hairLabPanel .hairCenter{position:relative;background:#30343a;border:1px solid #41444a;border-radius:10px;overflow:hidden;min-width:0;min-height:0}
+#hairPreviewViewport{position:absolute;inset:0;min-height:0;background:#30343a;overflow:hidden}
+#hairLabPanel h3{margin:0;font-size:16px}
+#hairLabPanel label{display:flex;justify-content:space-between;gap:8px;margin:10px 0 4px;color:#ccc}
+#hairLabPanel input[type=range]{width:100%;accent-color:#e98c42}
+#hairLabPanel button{background:#34373c;color:#eee;border:1px solid #555;border-radius:6px;padding:8px;margin:3px 2px;cursor:pointer}
+#hairLabPanel button.active{background:#a85d25}
+#hairLabPanel .hairRow{display:flex;gap:5px}
+#hairLabPanel .hairRow button{flex:1;min-width:0}
+#hairLabPanel .hairNote{color:#aaa;font-size:11px;line-height:1.4;margin:7px 0}
+#hairLabPanel select{width:100%;padding:7px;background:#292b2f;color:#eee;border:1px solid #555;border-radius:6px}
+#hairLabStatus{color:#e9a36c;font-size:11px;margin-top:8px;line-height:1.4}
+#hairClose{background:#9b3939!important;border-color:#c66!important;padding:8px 14px!important;font-size:15px}
+@media(max-width:850px){#hairLabPanel{padding:8px}#hairLabPanel .hairWorkspace{grid-template-columns:190px minmax(0,1fr) 210px;gap:7px}#hairLabPanel .hairSide{padding:8px}}
+@media(max-width:650px){#hairLabPanel{padding:6px}#hairLabPanel .hairWorkspace{grid-template-columns: minmax(120px,34%) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,38%);gap:6px}#hairLabPanel .hairLeft{grid-column:1;grid-row:1}#hairLabPanel .hairCenter{grid-column:2;grid-row:1 / span 2}#hairLabPanel .hairRight{grid-column:1;grid-row:2}#hairLabPanel .hairHeader{height:38px}#hairLabPanel .hairWorkspace{height:calc(100% - 42px);padding-top:6px}}
+</style>
+
 </head>
 
 <body>
@@ -3946,7 +3977,7 @@ input, textarea, button, select{
         <img src="archivos/toastertext.png">
       </div>
 
-<div class="version2" id="appVersion">v 1.08.06</div>
+<div class="version2" id="appVersion">v 1.08.07</div>
 
 <div id="updateModal" class="updateModal hidden">
     <div class="updateBox">
@@ -3961,11 +3992,7 @@ input, textarea, button, select{
 
       <div class="col2">
         <h3>Nuevo archivo</h3>
-            <div class="item2" onclick="window.open('https://raw.githack.com/Cub413/ToasterUPD/beff2fd51b0fbc503e26ede64fd39909416ed578/toasterhub.html')">
-          <i class="fa-solid fa-globe"></i> toaster hub 
-        </div>
-
-  <div class="item2" onclick="window.toggleProjectMenu()">
+      <div class="item2" onclick="window.toggleProjectMenu()">
 
     <i class="fa-solid fa-folder"></i>
 
@@ -4008,6 +4035,10 @@ input, textarea, button, select{
     </div>
 
 </div>
+
+        <div class="item2" onclick="window.open('https://raw.githack.com/Cub413/ToasterUPD/beff2fd51b0fbc503e26ede64fd39909416ed578/toasterhub.html')">
+          <i class="fa-solid fa-globe"></i> toaster hub 
+        </div>
 
 <div id="settingsPanel" class="settingsPanel">
 
@@ -5396,6 +5427,9 @@ Scale -
 
         Edición
     </button>
+<button class="workspaceBtn" id="hairWorkspaceBtn" onclick="setWorkspace('hair')">
+    Cabello
+</button>
 <button class="workspaceBtn" id="openNodeSys">
     NodeSys
 </button>
@@ -5974,6 +6008,49 @@ if ("serviceWorker" in navigator) {
 </script>
 
 <!-- IMPORTMAP (OBLIGATORIO COMO PEDISTE) -->
+
+<div id="hairLabPanel">
+ <div class="hairHeader"><div><h3>Hair Groom · Cabello 3D</h3><div id="hairSelectedName" class="hairNote">Selecciona un objeto con malla.</div></div><button id="hairClose" title="Cerrar Hair Groom">✕ Cerrar</button></div>
+ <div class="hairWorkspace">
+  <section class="hairSide hairLeft">
+   <b>Herramientas</b>
+   <button id="hairCameraLock" style="width:100%">🔒 Cámara bloqueada</button>
+   <div class="hairRow"><button id="hairPaintBtn" class="active">Generar cabello</button><button id="hairCombBtn">Peinar guías</button></div>
+   <div class="hairNote" id="hairHelp">Arrastra sobre el objeto seleccionado para generar cabello directamente.</div>
+   <label>Radio del pincel <output id="hairBrushOut">0.14</output></label><input id="hairBrush" type="range" min=".025" max=".35" step=".005" value=".14">
+   <div class="hairRow"><button id="hairUndo">Deshacer</button><button id="hairClear">Limpiar zona</button></div>
+   <div class="hairNote">En Peinar, arrastra sobre la superficie en la dirección deseada para crear guías.</div>
+   <div class="hairRow"><button id="hairUndoGuide">Deshacer guía</button><button id="hairClearGuides">Borrar guías</button></div>
+   <div id="hairLabStatus">Selecciona un objeto para comenzar.</div>
+  </section>
+  <section class="hairCenter"><div id="hairPreviewViewport"></div><div style="position:absolute;left:12px;top:10px;z-index:2;background:#111b;padding:7px 10px;border-radius:6px;color:#ddd;pointer-events:none">Preview aislada · objeto seleccionado · cabello completo</div><div style="position:absolute;left:12px;bottom:10px;z-index:2;background:#111b;padding:7px 10px;border-radius:6px;color:#bbb;pointer-events:none">Cámara bloqueada: arrastra sobre el objeto para pintar o peinar · rueda para zoom</div></section>
+  <section class="hairSide hairRight">
+   <b>Generación de cabello</b>
+   <label>Cabellos <output id="hairCountOut">3000</output></label><input id="hairCount" type="range" min="100" max="12000" step="100" value="3000">
+   <label>Longitud <output id="hairLengthOut">0.55</output></label><input id="hairLength" type="range" min=".05" max="1.3" step=".01" value=".55">
+   <label>Grosor <output id="hairThickOut">0.45</output></label><input id="hairThick" type="range" min=".1" max="1.5" step=".05" value=".45">
+   <label>Variación <output id="hairVariationOut">25%</output></label><input id="hairVariation" type="range" min="0" max="80" step="1" value="25">
+   <label>Curva <output id="hairCurveOut">12%</output></label><input id="hairCurve" type="range" min="0" max="60" step="1" value="12">
+   <label>Color</label><input id="hairColor" type="color" value="#352016" style="width:100%;height:30px">
+   <label>Brillo <output id="hairShineOut">35%</output></label><input id="hairShine" type="range" min="0" max="100" value="35">
+   <hr style="border-color:#444;margin:14px 0"><b>Densidad por viewport</b><div class="hairNote">Controla cuántos cabellos se muestran en cada modo de la escena.</div>
+   <label>Wireframe</label><select id="hairDensityWire"><option value="0">0% · Oculto</option><option value="20">20%</option><option value="30">30%</option><option value="100">100%</option></select>
+   <label>Solid</label><select id="hairDensitySolid"><option value="0">0% · Oculto</option><option value="20">20%</option><option value="30">30%</option><option value="100">100%</option></select>
+   <label>Texture</label><select id="hairDensityTexture"><option value="0">0% · Oculto</option><option value="20">20%</option><option value="30" selected>30%</option><option value="100">100%</option></select>
+   <label>Render</label><select id="hairDensityRender"><option value="0">0% · Oculto</option><option value="20">20%</option><option value="30">30%</option><option value="100" selected>100%</option></select>
+   <div class="hairRow" style="margin-top:12px"><button id="hairPreview">Actualizar cabello</button><button id="hairApply">Aplicar</button></div>
+   <button id="hairRemove" style="width:100%">Eliminar cabello del objeto</button>
+  </section>
+ </div>
+</div>
+<div id="hairPreviewWindow" style="display:none!important;position:fixed;inset:0;z-index:10040;background:#090a0ddd;align-items:center;justify-content:center;padding:18px;box-sizing:border-box">
+ <div style="width:min(900px,96vw);height:min(680px,92vh);background:#202124;border:1px solid #555;border-radius:12px;display:flex;flex-direction:column;overflow:hidden;color:#eee;font:12px Arial;box-shadow:0 12px 45px #000b">
+  <div style="height:42px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:#303236;border-bottom:1px solid #4a4a4a"><b>Preview de cabello · Vista independiente</b><button id="hairPreviewClose" style="background:#41444a;color:white;border:1px solid #666;border-radius:6px;padding:6px 12px">Cerrar</button></div>
+  <div id="hairPreviewViewport" style="position:relative;flex:1;min-height:0;background:#30343a;overflow:hidden"><div style="position:absolute;left:12px;top:10px;z-index:2;background:#111a;padding:6px 9px;border-radius:6px;color:#ddd">Objeto seleccionado · cabello al 100%</div></div>
+  <div style="padding:9px 12px;background:#292b2f;color:#aaa">Con la cámara bloqueada, arrastra sobre el objeto para pintar zonas o peinar guías. Desbloquéala para girar la vista. Usa la rueda para acercar o alejar. La preview muestra el objeto seleccionado al 100%.</div>
+ </div>
+</div>
+
 <script type="importmap">
 {
   "imports": {
@@ -10624,6 +10701,7 @@ function setViewportMode(mode) {
             // Los límites de movimiento conservan sus materiales propios en todos los viewports.
             if (child.userData?.isMotionLimitVisual || child.userData?.isWater) return;
             if (!child.isMesh) return;
+            if (child.userData?.isHairGenerated) { child.visible = true; return; }
             // Keep a permanent, independent copy of the real material. Never use
             // the temporary wireframe/solid material as the source for a later mode.
             const cached = child.userData.originalMaterial;
@@ -10674,6 +10752,7 @@ function setViewportMode(mode) {
     });
     if (typeof boneLines !== "undefined") boneLines.forEach(line => line.visible = showHelpers);
     reapplyNodeSystem();
+    if (typeof setHairRenderDensity === "function") setHairRenderDensity(Number(hairViewportDensities?.[mode] ?? (mode === "render" ? 100 : mode === "texture" ? 30 : 0)));
 }
 
 restoreCubeFaceTextures();
@@ -10827,7 +10906,6 @@ skyboxInput.addEventListener("change", (e) => {
         reader.onload = () => {
             projectSkyboxDataURL = String(reader.result || "");
             resolve(projectSkyboxDataURL);
-            scheduleProjectAutosave();
         };
         reader.onerror = () => {
             projectSkyboxDataURL = null;
@@ -10845,7 +10923,9 @@ skyboxInput.addEventListener("change", (e) => {
         scene.background = texture;
         scene.environment = texture;
         URL.revokeObjectURL(url);
-        scheduleProjectAutosave();
+        // projectSkyboxDataURL is filled by the FileReader above; save only
+        // after that read has completed so the project contains the image bytes.
+        projectSkyboxReadPromise.then(()=>persistAppliedSkybox(projectSkyboxDataURL));
     });
 });
 ambientIntensity.addEventListener("input", (e) => {
@@ -10866,6 +10946,16 @@ window.setWorkspace = function(mode){
 
     timeline.style.display = "none";
     editPanel.style.display = "none";
+    const hairPanel = document.getElementById("hairLabPanel");
+    if (hairPanel) hairPanel.style.display = mode === "hair" ? "block" : "none";
+    if (mode === "hair") {
+        hairCameraLocked = true;
+        orbit.enabled = false;
+        const lockButton = document.getElementById("hairCameraLock");
+        if (lockButton) lockButton.textContent = "🔒 Cámara bloqueada";
+    } else {
+        orbit.enabled = true;
+    }
 
     document
     .querySelectorAll(".workspaceBtn")
@@ -10900,9 +10990,375 @@ timeline.style.display = "none";
         .querySelectorAll(".workspaceBtn")[2]
         .classList.add("activeWorkspace");
     }
+    if(mode === "hair"){
+        const hairBtn = document.getElementById("hairWorkspaceBtn");
+        if (hairBtn) hairBtn.classList.add("activeWorkspace");
+        if (typeof updateHairSelectionLabel === "function") updateHairSelectionLabel();
+        if (hairTarget) updateHairSeparatePreview();
+    }
 };
+
+/* ========================= */
+/* HAIR GROOM SYSTEM */
+/* ========================= */
+const hairUI = id => document.getElementById(id);
+let hairMode = "paint", hairPainting = false, hairLastPoint = null, hairCameraLocked = true;
+let hairRoots = [], hairGuides = [], hairPreviewGroup = null, hairTarget = null;
+let hairViewportDensity = 30;
+const hairViewportDensities = {wireframe:0, solid:0, texture:30, render:100};
+function currentHairDensity(){return Number(hairViewportDensities[viewportMode] ?? 30);}
+function refreshHairViewportDensity(){setHairRenderDensity(currentHairDensity());}
+let hairPreviewRenderer = null, hairPreviewScene = null, hairPreviewCamera = null, hairPreviewOrbit = null, hairPreviewClone = null;
+const hairRaycaster = new THREE.Raycaster(), hairPointer = new THREE.Vector2();
+
+function updateHairSelectionLabel(){
+    const obj = getSelectedObject();
+    const label = hairUI("hairSelectedName");
+    if (!label) return;
+    if (!obj) { label.textContent = "Selecciona un objeto con malla."; hairUI("hairLabStatus").textContent = "No hay objeto seleccionado."; return; }
+    label.textContent = "Objeto: " + (obj.name || obj.type || "Objeto seleccionado");
+    if (hairTarget !== obj) {
+        if (hairPreviewGroup && !hairPreviewGroup.userData.isHairApplied) removeHairPreview(true);
+        hairTarget = obj; hairRoots = []; hairGuides = [];
+        hairPreviewGroup = null;
+        hairUI("hairLabStatus").textContent = "Objeto listo. Arrastra sobre el objeto para generar cabello directamente.";
+    }
+}
+function hairSetMode(mode){
+    hairMode = mode;
+    hairUI("hairPaintBtn").classList.toggle("active", mode === "paint");
+    hairUI("hairCombBtn").classList.toggle("active", mode === "comb");
+    hairUI("hairHelp").textContent = mode === "paint"
+      ? "Arrastra sobre el objeto seleccionado para generar cabello directamente."
+      : "Arrastra sobre la superficie siguiendo la dirección deseada para crear guías.";
+}
+function hairHit(event){
+    if (!hairTarget) return null;
+    const rect = renderer.domElement.getBoundingClientRect();
+    hairPointer.set((event.clientX-rect.left)/rect.width*2-1, -((event.clientY-rect.top)/rect.height*2-1));
+    hairRaycaster.setFromCamera(hairPointer,camera);
+    const meshes=[];
+    hairTarget.traverse(o=>{if(o.isMesh && o.visible && !o.userData.editorUI && !o.userData.isHairGenerated) meshes.push(o);});
+    const hits=hairRaycaster.intersectObjects(meshes,false);
+    return hits[0] || null;
+}
+function hairHitLocal(hit){
+    const point = hairTarget.worldToLocal(hit.point.clone());
+    const normalMatrix = new THREE.Matrix3().getNormalMatrix(hairTarget.matrixWorld);
+    const normal = hit.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld)).normalize();
+    const localNormal = normal.transformDirection(new THREE.Matrix4().copy(hairTarget.matrixWorld).invert()).normalize();
+    return {point,normal:localNormal};
+}
+function hairAddRoot(hit){
+    const h=hairHitLocal(hit), radius=+hairUI("hairBrush").value;
+    if(hairRoots.some(r=>r.point.distanceTo(h.point)<radius*.28)) return;
+    hairRoots.push(h);
+    hairUI("hairLabStatus").textContent=`Zona: ${hairRoots.length} puntos · Guías: ${hairGuides.length}`;
+}
+function hairAddGuide(a,b){
+    const delta=b.clone().sub(a);
+    if(delta.length()<.025)return;
+    let nearest=null, bestDistance=Infinity;
+    for(const root of hairRoots){
+        const d=root.point.distanceToSquared(a);
+        if(d<bestDistance){bestDistance=d;nearest=root;}
+    }
+    const normal=nearest ? nearest.normal : new THREE.Vector3(0,1,0);
+    delta.addScaledVector(normal,-delta.dot(normal)).normalize();
+    if(delta.lengthSq()<.001)return;
+    hairGuides.push({point:a.clone(),dir:delta});
+    hairUI("hairLabStatus").textContent=`Zona: ${hairRoots.length} puntos · Guías: ${hairGuides.length}`;
+}
+function hairHitAtLocal(localPoint){
+    if(!hairTarget)return null;
+    const world=hairTarget.localToWorld(localPoint.clone());
+    const meshes=[];hairTarget.traverse(o=>{if(o.isMesh && o.visible && !o.userData.isHairGenerated)meshes.push(o);});
+    const normal=new THREE.Vector3(0,1,0);
+    let best=null,dist=Infinity;
+    for(const mesh of meshes){
+        const p=mesh.worldToLocal(world.clone());
+        const pos=mesh.geometry.attributes.position;
+        if(!pos)continue;
+        const ray=new THREE.Raycaster(world.clone().add(normal.clone().multiplyScalar(.1)),normal.clone().negate(),0,.3);
+        const hit=ray.intersectObject(mesh,false)[0];
+        if(hit && hit.distance<dist){dist=hit.distance;best=hit;}
+    }
+    if(!best)return null;
+    const n=best.face.normal.clone().transformDirection(best.object.matrixWorld);
+    n.transformDirection(new THREE.Matrix4().copy(hairTarget.matrixWorld).invert());
+    return {normal:n.normalize()};
+}
+function removeHairPreview(force=false){
+    if(hairPreviewGroup && hairPreviewGroup.userData.isHairApplied && !force) return;
+    if(hairPreviewGroup && hairPreviewGroup.parent) hairPreviewGroup.parent.remove(hairPreviewGroup);
+    if(hairPreviewGroup) hairPreviewGroup.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});
+    hairPreviewGroup=null;
+    if(hairTarget && hairTarget.userData) delete hairTarget.userData.hairGroom;
+}
+function generateHairPreview(){
+    updateHairSelectionLabel();
+    if(!hairTarget){hairUI("hairLabStatus").textContent="Selecciona un objeto primero.";return;}
+    if(!hairRoots.length){hairUI("hairLabStatus").textContent="Primero pinta una zona sobre el objeto.";return;}
+    removeHairPreview(true);
+    const group=new THREE.Group();group.name="Toaster Hair";group.userData.isHairGenerated=true;group.userData.isHairPreview=true;group.userData.editorUI=false;
+    const fullCount=+hairUI("hairCount").value;
+    const count=fullCount;
+    const len=+hairUI("hairLength").value;
+    const thick=+hairUI("hairThick").value/1000, variation=+hairUI("hairVariation").value/100;
+    const curve=+hairUI("hairCurve").value/100, color=new THREE.Color(hairUI("hairColor").value);
+    const positions=[],indices=[];let seed=918273;
+    const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+    for(let i=0;i<count;i++){
+        const root=hairRoots[Math.floor(rand()*hairRoots.length)];
+        const p=root.point.clone(), n=root.normal.clone();
+        let dir;
+        if(hairGuides.length){
+            let best=hairGuides[0],bd=Infinity;
+            for(const g of hairGuides){const d=g.point.distanceToSquared(p);if(d<bd){bd=d;best=g;}}
+            dir=best.dir.clone().addScaledVector(n,-best.dir.dot(n));
+            if(dir.lengthSq()<.001)dir=new THREE.Vector3(1,0,0);
+            dir.normalize();
+        }else{
+            dir=new THREE.Vector3(0,0,1).cross(n);
+            if(dir.lengthSq()<.001)dir=new THREE.Vector3(1,0,0);
+            dir.normalize();
+        }
+        const jitter=new THREE.Vector3(rand()-.5,rand()-.5,rand()-.5);
+        jitter.addScaledVector(n,-jitter.dot(n));dir.addScaledVector(jitter,variation*.55).normalize();
+        let side=new THREE.Vector3().crossVectors(dir,n).normalize();
+        if(side.lengthSq()<.001)side.set(1,0,0);
+        const L=len*(1+(rand()-.5)*variation), w=thick*(.65+rand()*.7), phase=rand()*6.283;
+        const start=positions.length/3, steps=6;
+        for(let j=0;j<=steps;j++){
+            const t=j/steps;
+            const q=p.clone().addScaledVector(n,.008+t*.018).addScaledVector(dir,L*t)
+                .addScaledVector(n,Math.sin(t*Math.PI)*L*curve)
+                .addScaledVector(side,Math.sin(t*5+phase)*L*.018);
+            const width=w*(1-t*.94);
+            positions.push(q.x-side.x*width,q.y-side.y*width,q.z-side.z*width,
+                           q.x+side.x*width,q.y+side.y*width,q.z+side.z*width);
+        }
+        for(let j=0;j<steps;j++){const k=start+j*2;indices.push(k,k+1,k+2,k+1,k+3,k+2);}
+    }
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+    geo.setIndex(indices);
+    // La geometría conserva todos los cabellos; el viewport usa la densidad elegida.
+    geo.setDrawRange(0,Math.floor(indices.length*currentHairDensity()/100/3)*3);
+    geo.computeVertexNormals();
+    const shine=+hairUI("hairShine").value/100;
+    const mat=new THREE.MeshStandardMaterial({color,roughness:THREE.MathUtils.lerp(.9,.22,shine),metalness:0,side:THREE.DoubleSide});
+    const mesh=new THREE.Mesh(geo,mat);mesh.name="Hair Strands";mesh.userData.isHairGenerated=true;
+    group.add(mesh);hairTarget.add(group);hairPreviewGroup=group;
+    hairTarget.userData.hairGroom={roots:hairRoots.map(r=>({point:r.point.toArray(),normal:r.normal.toArray()})),
+        guides:hairGuides.map(g=>({point:g.point.toArray(),dir:g.dir.toArray()})),
+        settings:{count:fullCount,previewPercent:currentHairDensity(),viewportDensities:{...hairViewportDensities},len,thick,variation,curve,color:hairUI("hairColor").value,shine}};
+    hairUI("hairLabStatus").textContent=`Cabello generado: ${fullCount.toLocaleString("es")} · Vista ${viewportMode}: ${currentHairDensity()}% · ${hairRoots.length} puntos · ${hairGuides.length} guías.`;
+    updateHairSeparatePreview();
+}
+function setHairRenderDensity(percent){
+    const density=Math.max(0,Math.min(100,Number(percent)||0));
+    hairViewportDensity=density;
+    const ratio=density/100;
+    scene.traverse(o=>{
+        if(!o.isMesh || !o.userData.isHairGenerated || !o.geometry || !o.geometry.index)return;
+        const total=o.geometry.index.count;
+        const count=density<=0 ? 0 : (ratio>=1 ? total : Math.max(3,Math.floor(total*ratio/3)*3));
+        o.geometry.setDrawRange(0,count);
+        o.visible=density>0 && viewportMode!=='wireframe' ? true : density>0;
+        // El cabello conserva su material propio; no se convierte a wireframe/solid.
+    });
+}
+
+function updateHairSeparatePreview(){
+    const host=hairUI("hairPreviewViewport");
+    if(!host || !hairTarget)return;
+    if(!hairPreviewRenderer){
+        hairPreviewScene=new THREE.Scene();hairPreviewScene.background=new THREE.Color(0x30343a);
+        hairPreviewCamera=new THREE.PerspectiveCamera(42,1,.01,1000);hairPreviewCamera.position.set(2.8,2.2,3.2);
+        hairPreviewRenderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
+        hairPreviewRenderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+        hairPreviewRenderer.domElement.style.width="100%";hairPreviewRenderer.domElement.style.height="100%";hairPreviewRenderer.domElement.style.display="block";hairPreviewRenderer.domElement.style.touchAction="none";
+        host.appendChild(hairPreviewRenderer.domElement);
+        hairPreviewOrbit=new OrbitControls(hairPreviewCamera,hairPreviewRenderer.domElement);hairPreviewOrbit.enableDamping=true;hairPreviewOrbit.enabled=!hairCameraLocked;
+        const drawHairPreview=()=>{if(hairPreviewOrbit){hairPreviewOrbit.update();if(hairPreviewRenderer&&hairPreviewScene&&hairPreviewCamera)hairPreviewRenderer.render(hairPreviewScene,hairPreviewCamera);}if(hairUI("hairLabPanel")?.style.display!=="none")requestAnimationFrame(drawHairPreview);};
+        requestAnimationFrame(drawHairPreview);
+        hairPreviewScene.add(new THREE.HemisphereLight(0xffffff,0x55515a,2));
+        const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(3,5,4);hairPreviewScene.add(key);
+        bindHairPreviewPainting();
+    }
+    // Conservar la cámara entre actualizaciones: regenerar el cabello no debe
+    // devolver el encuadre a la posición inicial.
+    const preserveCamera=!!hairPreviewClone;
+    const savedCameraPosition=preserveCamera ? hairPreviewCamera.position.clone() : null;
+    const savedTarget=preserveCamera ? hairPreviewOrbit.target.clone() : null;
+    if(hairPreviewClone){hairPreviewScene.remove(hairPreviewClone);}
+    // Vista aislada: solo se clona el objeto seleccionado y se muestra todo su cabello.
+    hairPreviewClone=hairTarget.clone(true);
+    hairPreviewClone.position.set(0,0,0);hairPreviewClone.rotation.set(0,0,0);hairPreviewClone.scale.set(1,1,1);
+    hairPreviewClone.traverse(o=>{
+        if(o.userData && (o.userData.editorUI || o.userData.isEditorHelper)) o.visible=false;
+        if(o.isMesh && o.userData.isHairGenerated && o.geometry && o.geometry.index) { o.visible=true; o.geometry.setDrawRange(0,o.geometry.index.count); }
+    });
+    hairPreviewScene.add(hairPreviewClone);
+    const box=new THREE.Box3().setFromObject(hairPreviewClone), center=box.getCenter(new THREE.Vector3()), size=box.getSize(new THREE.Vector3());
+    hairPreviewClone.position.sub(center);
+    const maxDim=Math.max(size.x,size.y,size.z,0.5);
+    if(preserveCamera){
+        hairPreviewCamera.position.copy(savedCameraPosition);
+        hairPreviewOrbit.target.copy(savedTarget);
+    }else{
+        hairPreviewCamera.position.set(maxDim*1.8,maxDim*1.25,maxDim*1.9);
+        hairPreviewOrbit.target.set(0,0,0);
+    }
+    hairPreviewCamera.near=Math.max(.001,maxDim/1000);hairPreviewCamera.far=maxDim*100;hairPreviewCamera.updateProjectionMatrix();
+    hairPreviewOrbit.update();
+    const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);hairPreviewRenderer.setSize(w,h,false);hairPreviewCamera.aspect=w/h;hairPreviewCamera.updateProjectionMatrix();
+    hairPreviewRenderer.render(hairPreviewScene,hairPreviewCamera);
+}
+let hairPreviewPainting=false, hairPreviewLastPoint=null, hairPreviewChanged=false, hairPreviewLastBuild=0;
+function hairPreviewHit(event){
+    if(!hairPreviewClone || !hairPreviewRenderer)return null;
+    const rect=hairPreviewRenderer.domElement.getBoundingClientRect();
+    hairPointer.set((event.clientX-rect.left)/rect.width*2-1,-((event.clientY-rect.top)/rect.height*2-1));
+    hairRaycaster.setFromCamera(hairPointer,hairPreviewCamera);
+    const meshes=[];
+    hairPreviewClone.traverse(o=>{if(o.isMesh && o.visible && !o.userData.isHairGenerated && !o.userData.editorUI)meshes.push(o);});
+    return hairRaycaster.intersectObjects(meshes,false)[0] || null;
+}
+function hairPreviewLocalHit(hit){
+    const point=hairPreviewClone.worldToLocal(hit.point.clone());
+    const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+    normal.transformDirection(new THREE.Matrix4().copy(hairPreviewClone.matrixWorld).invert()).normalize();
+    return {point,normal};
+}
+function bindHairPreviewPainting(){
+    if(!hairPreviewRenderer || hairPreviewRenderer.domElement.dataset.paintBound)return;
+    const canvas=hairPreviewRenderer.domElement;canvas.dataset.paintBound="1";
+    // En modo bloqueado, arrastrar pinta/peina sin SHIFT. En modo libre,
+    // SHIFT permite pintar temporalmente sin que OrbitControls rote la cámara.
+    canvas.addEventListener("pointerdown",e=>{
+        if(e.button!==0)return;
+        const shouldPaint=hairCameraLocked || e.shiftKey;
+        if(!shouldPaint)return;
+        const hit=hairPreviewHit(e);if(!hit)return;
+        e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+        try{canvas.setPointerCapture(e.pointerId);}catch(_){}
+        const h=hairPreviewLocalHit(hit);hairPreviewPainting=true;hairPreviewChanged=true;hairPreviewLastPoint=h.point.clone();
+        if(hairMode==="paint"){
+            if(!hairRoots.some(r=>r.point.distanceTo(h.point)<(+hairUI("hairBrush").value)*.28))hairRoots.push(h);
+            // Generar mechones mientras se arrastra, no dejar solo marcas/puntos.
+            const now=performance.now();
+            if(now-hairPreviewLastBuild>100){hairPreviewLastBuild=now;generateHairPreview();}
+        }
+    },true);
+    canvas.addEventListener("pointermove",e=>{
+        if(!hairPreviewPainting)return;
+        e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+        const hit=hairPreviewHit(e);if(!hit)return;
+        const h=hairPreviewLocalHit(hit);
+        if(hairMode==="paint"){
+            if(!hairRoots.some(r=>r.point.distanceTo(h.point)<(+hairUI("hairBrush").value)*.28))hairRoots.push(h);
+            const now=performance.now();
+            if(now-hairPreviewLastBuild>100){hairPreviewLastBuild=now;generateHairPreview();}
+        }else if(hairPreviewLastPoint && hairPreviewLastPoint.distanceTo(h.point)>.035){
+            const delta=h.point.clone().sub(hairPreviewLastPoint);
+            delta.addScaledVector(h.normal,-delta.dot(h.normal)).normalize();
+            if(delta.lengthSq()>.001)hairGuides.push({point:hairPreviewLastPoint.clone(),dir:delta});
+        }
+        hairPreviewLastPoint=h.point.clone();
+    },true);
+    const finish=()=>{
+        if(!hairPreviewPainting)return;
+        hairPreviewPainting=false;hairPreviewLastPoint=null;
+        if(hairPreviewChanged){hairPreviewChanged=false;generateHairPreview();}
+    };
+    canvas.addEventListener("pointerup",finish);canvas.addEventListener("pointercancel",finish);
+}
+function openHairSeparatePreview(){
+    hairUI("hairPreviewWindow").style.display="none";
+    hairUI("hairLabPanel").style.display="block";
+    updateHairSeparatePreview();
+}
+function closeHairSeparatePreview(){hairUI("hairPreviewWindow").style.display="none";}
+
+function hairPointerDown(e){
+    if(workspaceMode!=="hair")return;
+    if(e.button!==undefined && e.button!==0)return;
+    const hit=hairHit(e);
+    if(!hit)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    hairPainting=true;
+    const h=hairHitLocal(hit);hairLastPoint=h.point.clone();
+    if(hairMode==="paint")hairAddRoot(hit);
+}
+function hairPointerMove(e){
+    if(workspaceMode!=="hair" || !hairPainting)return;
+    const hit=hairHit(e);if(!hit)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    const h=hairHitLocal(hit);
+    if(hairMode==="paint")hairAddRoot(hit);
+    else if(hairLastPoint && hairLastPoint.distanceTo(h.point)>.035)hairAddGuide(hairLastPoint,h.point);
+    hairLastPoint=h.point.clone();
+}
+function hairPointerUp(){hairPainting=false;hairLastPoint=null;}
+renderer.domElement.addEventListener("pointerdown",hairPointerDown,true);
+renderer.domElement.addEventListener("pointermove",hairPointerMove,true);
+window.addEventListener("pointerup",hairPointerUp);
+hairUI("hairPaintBtn").onclick=()=>hairSetMode("paint");
+hairUI("hairCombBtn").onclick=()=>hairSetMode("comb");
+hairUI("hairClose").onclick=()=>setWorkspace("object");
+hairUI("hairCameraLock").onclick=()=>{
+    hairCameraLocked=!hairCameraLocked;
+    // Bloquear/desbloquear la cámara de la PREVIEW del cabello, no solo la escena principal.
+    if(hairPreviewOrbit)hairPreviewOrbit.enabled=!hairCameraLocked;
+    orbit.enabled=!hairCameraLocked;
+    hairUI("hairCameraLock").textContent=hairCameraLocked?"🔒 Cámara bloqueada":"🔓 Cámara desbloqueada";
+    hairUI("hairLabStatus").textContent=hairCameraLocked?"Cámara bloqueada: arrastra directamente sobre el objeto para pintar o peinar.":"Cámara libre: arrastra para girar. También puedes mantener SHIFT para pintar.";
+    const hint=document.querySelector("#hairPreviewViewport + div[style*='bottom']");
+    if(hint)hint.textContent=hairCameraLocked?"Cámara bloqueada · Arrastra sobre el objeto para pintar o peinar · Rueda para zoom":"Arrastra para girar · Rueda para zoom · SHIFT + arrastrar para pintar/peinar";
+};
+hairUI("hairPreview").onclick=()=>{generateHairPreview();if(hairPreviewGroup){hairUI("hairPreviewWindow").style.display="none";updateHairSeparatePreview();}};
+[["wireframe","hairDensityWire"],["solid","hairDensitySolid"],["texture","hairDensityTexture"],["render","hairDensityRender"]].forEach(([mode,id])=>{
+    const control=hairUI(id); if(!control)return;
+    control.value=String(hairViewportDensities[mode]);
+    control.addEventListener("change",e=>{
+        hairViewportDensities[mode]=Math.max(0,Math.min(100,Number(e.target.value)||0));
+        if(hairTarget?.userData?.hairGroom){hairTarget.userData.hairGroom.settings.viewportDensities={...hairViewportDensities};}
+        if(viewportMode===mode)refreshHairViewportDensity();
+        hairUI("hairLabStatus").textContent=`Densidad ${mode}: ${hairViewportDensities[mode]}%.`;
+        if(typeof scheduleProjectAutosave==="function")scheduleProjectAutosave();
+    });
+});
+hairUI("hairPreviewClose").onclick=closeHairSeparatePreview;
+window.addEventListener("resize",()=>{if(hairUI("hairPreviewWindow").style.display==="flex")updateHairSeparatePreview();});
+hairUI("hairApply").onclick=()=>{
+    if(!hairPreviewGroup)generateHairPreview();
+    if(hairPreviewGroup){
+        hairPreviewGroup.userData.isHairApplied=true;
+        hairPreviewGroup.userData.isHairPreview=false;
+        hairUI("hairLabStatus").textContent="Cabello aplicado al objeto. Se conserva como geometría de la escena.";
+        if(typeof scheduleProjectAutosave==="function") scheduleProjectAutosave();
+    }
+};
+hairUI("hairRemove").onclick=()=>{removeHairPreview(true);hairRoots=[];hairGuides=[];hairUI("hairLabStatus").textContent="Cabello y guías eliminados.";if(typeof scheduleProjectAutosave==="function")scheduleProjectAutosave();};
+hairUI("hairUndo").onclick=()=>{hairRoots.pop();if(hairPreviewGroup)generateHairPreview();else hairUI("hairLabStatus").textContent=`Zona: ${hairRoots.length} puntos · Guías: ${hairGuides.length}`;};
+hairUI("hairClear").onclick=()=>{hairRoots=[];removeHairPreview();hairUI("hairLabStatus").textContent="Zona limpiada.";};
+hairUI("hairUndoGuide").onclick=()=>{hairGuides.pop();if(hairPreviewGroup)generateHairPreview();else hairUI("hairLabStatus").textContent=`Zona: ${hairRoots.length} puntos · Guías: ${hairGuides.length}`;};
+hairUI("hairClearGuides").onclick=()=>{hairGuides=[];if(hairPreviewGroup)generateHairPreview();else hairUI("hairLabStatus").textContent="Guías eliminadas.";};
+hairUI("hairBrush").oninput=e=>hairUI("hairBrushOut").textContent=(+e.target.value).toFixed(3);
+["Count","Length","Thick","Variation","Curve","Shine"].forEach(name=>{
+    const id="hair"+name, out=hairUI(id+"Out"), input=hairUI(id);
+    input.addEventListener("input",()=>{out.textContent=input.value+(["Variation","Curve","Shine"].includes(name)?"%":"");});
+});
+hairUI("hairColor").addEventListener("input",()=>{if(hairPreviewGroup)generateHairPreview();});
+hairUI("hairLabPanel").addEventListener("input",e=>{
+    if(e.target.matches('input[type="range"]') && hairPreviewGroup && e.target.id!=="hairBrush") generateHairPreview();
+});
 /* ========================= */
 /* CONFIG */
+
+
 /* ========================= */
 
 let startFrame = 0;
@@ -12263,6 +12719,8 @@ document.getElementById("renderVideoBtn").onclick = async () => {
     renderOverlay.style.display = "flex";
 
     try {
+        // Render final: mostrar el 100% de los cabellos de todos los objetos.
+        setHairRenderDensity(100);
         // Preparar la escena una sola vez. Cada imagen se captura manualmente
         // después de aplicar su frame, sin depender del ritmo del preview.
         setViewportMode("render");
@@ -12372,6 +12830,10 @@ document.getElementById("renderVideoBtn").onclick = async () => {
         }
         if (stream) stream.getTracks().forEach(track => track.stop());
         waterFrameRenderActive = false;
+        // Restaurar la densidad elegida para el viewport al terminar el render.
+        setHairRenderDensity(hairViewportDensity);
+        const densityControl=document.getElementById("hairViewportDensity");
+        if(densityControl) densityControl.value=String(hairViewportDensity);
 
         currentFrame = previousFrame;
         if (typeof setViewportMode === "function" && previousViewportMode) {
@@ -12847,6 +13309,8 @@ presetUseTextureBtn.onclick = () => {
 
                 scene.background = tex;
                 scene.environment = tex;
+                const skyboxSource = currentPreviewPreset.image || currentPreviewPreset.file;
+                persistAppliedSkybox(skyboxSource);
             }
 
             /* ===================== */
@@ -15870,7 +16334,9 @@ if (name === "Noise") {
         "input",
         generateNoise
     );
-    
+
+    // Reapply procedural noise after viewport material swaps.
+    node._applyNode = generateNoise;
     generateNoise();
 
 }
@@ -16957,6 +17423,47 @@ if (usingSceneCamera && activeSceneCamera) {
 let projectSkyboxDataURL = null;
 let projectSkyboxReadPromise = Promise.resolve(null);
 
+async function skyboxSourceToDataURL(source){
+    if(!source) return null;
+    if(typeof source === "string" && source.startsWith("data:")) return source;
+    const response = await fetch(source);
+    if(!response.ok) throw new Error("No se pudo leer la imagen 360 para guardarla.");
+    const blob = await response.blob();
+    return await new Promise((resolve,reject)=>{
+        const reader = new FileReader();
+        reader.onload = ()=>resolve(String(reader.result || ""));
+        reader.onerror = ()=>reject(reader.error || new Error("No se pudo convertir la imagen 360."));
+        reader.readAsDataURL(blob);
+    });
+}
+
+function persistAppliedSkybox(source){
+    // La promesa compartida representa únicamente la lectura/conversión de la
+    // imagen. El guardado se encadena aparte para evitar que performAutosave()
+    // se espere a sí mismo al consultar projectSkyboxReadPromise.
+    const dataPromise = skyboxSourceToDataURL(source).then(dataURL=>{
+        projectSkyboxDataURL = dataURL;
+        return dataURL;
+    }).catch(error=>{
+        console.warn("No se pudo persistir el fondo 360:",error);
+        return projectSkyboxDataURL;
+    });
+    projectSkyboxReadPromise = dataPromise;
+    return dataPromise.then(async dataURL=>{
+        if(!dataURL) return null;
+        if(activeProjectId){
+            await putProjectRecord(buildProjectSnapshot(activeProjectName,activeProjectId));
+            await updateProjectList();
+            updateAutosaveLabel("Fondo 360 guardado en «"+activeProjectName+"»");
+        }else{
+            await performAutosave(true);
+            updateAutosaveLabel("Fondo 360 guardado automáticamente");
+        }
+        return dataURL;
+    });
+}
+
+
 const PROJECT_DB_NAME = "Toaster1DProjects";
 const PROJECT_STORE_NAME = "projects";
 const AUTOSAVE_PROJECT_ID = "__toaster1d_autosave__";
@@ -17468,6 +17975,8 @@ async function performAutosave(force=false){
         dirtyIds.forEach(id=>autosaveDirtyRootUuids.delete(id));
         const orderedRoots=collected.roots.map(root=>nextRoots.get(root.uuid)).filter(Boolean);
         syncActiveScriptCode?.();
+        // Wait until an imported 360 image has finished reading into a data URL.
+        await projectSkyboxReadPromise;
         const record=buildProjectSnapshot(activeProjectName,AUTOSAVE_PROJECT_ID,orderedRoots);
         await putProjectRecord(record);
         autosaveCachedRoots=nextRoots;
@@ -18353,22 +18862,13 @@ window.createNewProject = async function(){
     window.location.reload();
 };
 
-// Restore the last autosaved session after the app's initial default scene has loaded.
-window.addEventListener("load",async()=>{
-    const skipRestore = sessionStorage.getItem("toaster1d_skip_autorestore") === "1";
+// La aplicación siempre inicia en una escena nueva y vacía.
+// Los proyectos existentes se abren manualmente desde Proyecto > Abrir proyecto.
+window.addEventListener("load",()=>{
     sessionStorage.removeItem("toaster1d_skip_autorestore");
-    if(skipRestore) return;
-    try{
-        const autosave = await getProjectRecord(AUTOSAVE_PROJECT_ID);
-        if(autosave && autosave.roots && autosave.roots.length){
-            await loadProjectRecord(autosave);
-            activeProjectId = null;
-            activeProjectName = autosave.name || "Proyecto recuperado";
-            updateAutosaveLabel("Sesión recuperada automáticamente");
-        }
-    }catch(error){
-        console.warn("No se pudo recuperar el autoguardado:",error);
-    }
+    activeProjectId = null;
+    activeProjectName = "Proyecto nuevo";
+    updateAutosaveLabel("Proyecto nuevo · listo para trabajar");
 });
 
 // Autoguardado configurable desde Ajustes.
