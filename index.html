@@ -12806,7 +12806,7 @@ async function buildRenderZip(videoBlob, frameFiles, onProgress) {
 
     const localHeader = concatBytes([
         zipU32(0x04034b50), // local file header
-        zipU16(20), zipU16(0), zipU16(0), // version, flags, STORE
+        zipU16(20), zipU16(0x0800), zipU16(0), // version, UTF-8 filename, STORE
         zipU16(dosTime), zipU16(dosDate),
         zipU32(checksum), zipU32(size), zipU32(size),
         zipU16(name.length), zipU16(0), name
@@ -12814,7 +12814,7 @@ async function buildRenderZip(videoBlob, frameFiles, onProgress) {
 
     const centralHeader = concatBytes([
         zipU32(0x02014b50), // central directory header
-        zipU16(20), zipU16(20), zipU16(0), zipU16(0),
+        zipU16(20), zipU16(20), zipU16(0x0800), zipU16(0),
         zipU16(dosTime), zipU16(dosDate),
         zipU32(checksum), zipU32(size), zipU32(size),
         zipU16(name.length), zipU16(0), zipU16(0),
@@ -18136,17 +18136,21 @@ async function listSavedProjects(){
 }
 
 async function saveNamedProject(name){
-    syncActiveScriptCode?.();
-    await projectSkyboxReadPromise;
     const cleanName = String(name || "").trim().slice(0,60);
     if(!cleanName) throw new Error("Escribe un nombre para el proyecto.");
-    const id = activeProjectId || ((crypto.randomUUID && crypto.randomUUID()) || ("project-"+Date.now()+"-"+Math.floor(Math.random()*100000)));
-    const record = buildProjectSnapshot(cleanName,id);
-    await putProjectRecord(record);
-    activeProjectId = id;
-    activeProjectName = cleanName;
-    await updateProjectList();
-    return record;
+    showProjectLoading("Guardando proyecto","Guardando escena completa en este dispositivo...");
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    try{
+        syncActiveScriptCode?.();
+        await projectSkyboxReadPromise;
+        const id = activeProjectId || ((crypto.randomUUID && crypto.randomUUID()) || ("project-"+Date.now()+"-"+Math.floor(Math.random()*100000)));
+        const record = buildProjectSnapshot(cleanName,id);
+        await putProjectRecord(record);
+        activeProjectId = id;
+        activeProjectName = cleanName;
+        await updateProjectList();
+        return record;
+    }finally{hideProjectLoading();}
 }
 
 function updateAutosaveLabel(message){
@@ -18316,7 +18320,7 @@ function restoreLoadedMotionConstraints(roots){
     });
 }
 
-async function loadProjectRecord(record){
+async function loadProjectRecordInternal(record){
     if(!record || !Array.isArray(record.roots)) throw new Error("El proyecto no contiene datos válidos.");
     clearCurrentProjectObjects();
     const objectLoader = new THREE.ObjectLoader();
@@ -18415,6 +18419,44 @@ async function loadProjectRecord(record){
     if(record.selectedId && uuidMap.has(record.selectedId)) select(uuidMap.get(record.selectedId));
     else if(typeof updateTexturePanelVisibility === "function") updateTexturePanelVisibility(null);
     scheduleProjectAutosave();
+}
+
+// Pantalla de carga compartida para abrir y guardar proyectos.
+function ensureProjectLoadingOverlay(){
+    if(document.getElementById("projectLoadingOverlay")) return;
+    const style=document.createElement("style");
+    style.textContent=`
+      #projectLoadingOverlay{position:fixed;inset:0;z-index:2000000;display:none;align-items:center;justify-content:center;background:rgba(8,9,12,.88);backdrop-filter:blur(9px);color:#fff;font-family:Segoe UI,Arial,sans-serif}
+      #projectLoadingOverlay .plCard{width:min(340px,calc(100vw - 48px));padding:26px 22px;border:1px solid #414752;border-radius:16px;background:linear-gradient(145deg,#20242b,#13161b);box-shadow:0 24px 80px #000a;text-align:center}
+      #projectLoadingOverlay .plLogo{width:42px;height:42px;margin:0 auto 15px;border-radius:12px;background:linear-gradient(145deg,#ffad55,#e56b20);display:grid;place-items:center;color:#171717;font-size:21px;font-weight:900;box-shadow:0 0 28px #f58a3c55}
+      #projectLoadingOverlay strong{display:block;font-size:15px;letter-spacing:.2px}
+      #projectLoadingOverlay .plMessage{margin-top:8px;color:#aeb5c0;font-size:12px}
+      #projectLoadingOverlay .plTrack{height:5px;margin-top:22px;border-radius:20px;background:#343943;overflow:hidden}
+      #projectLoadingOverlay .plBar{height:100%;width:35%;border-radius:20px;background:linear-gradient(90deg,#e87932,#ffc078);animation:plMove 1.15s ease-in-out infinite alternate}
+      #projectLoadingOverlay .plFoot{margin-top:12px;color:#737d8c;font-size:10px;letter-spacing:1.2px}
+      @keyframes plMove{from{transform:translateX(-5%)}to{transform:translateX(190%)}}
+    `;
+    document.head.appendChild(style);
+    const overlay=document.createElement("div");
+    overlay.id="projectLoadingOverlay";
+    overlay.innerHTML='<div class="plCard"><div class="plLogo">T</div><strong id="projectLoadingTitle">Procesando proyecto</strong><div class="plMessage" id="projectLoadingMessage">Preparando escena...</div><div class="plTrack"><div class="plBar"></div></div><div class="plFoot">TOASTER 1D</div></div>';
+    document.body.appendChild(overlay);
+}
+function showProjectLoading(title,message){
+    ensureProjectLoadingOverlay();
+    document.getElementById("projectLoadingTitle").textContent=title||"Procesando proyecto";
+    document.getElementById("projectLoadingMessage").textContent=message||"Preparando...";
+    document.getElementById("projectLoadingOverlay").style.display="flex";
+}
+function hideProjectLoading(){
+    const overlay=document.getElementById("projectLoadingOverlay");
+    if(overlay) overlay.style.display="none";
+}
+async function loadProjectRecord(record){
+    showProjectLoading("Cargando proyecto","Restaurando objetos, materiales y configuración...");
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    try{return await loadProjectRecordInternal(record);}
+    finally{hideProjectLoading();}
 }
 
 // Biblioteca local de modelos: independiente de los proyectos completos.
