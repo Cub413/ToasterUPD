@@ -2726,17 +2726,17 @@ height:260px;
     box-shadow:0 22px 70px rgba(0,0,0,.72),0 0 0 100vmax rgba(0,0,0,.48);
     animation:projectMenuPop .16s ease-out;
 }
-#projectMenu::before{
-    content:"PROYECTO";
-    display:block;
-    padding:10px 12px 12px;
-    color:#9eabbc;
-    font-size:10px;
-    font-weight:800;
-    letter-spacing:1.6px;
+#projectMenuHeader{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:5px 5px 10px 12px;margin-bottom:5px;
+    color:#9eabbc;font-size:10px;font-weight:800;letter-spacing:1.6px;
     border-bottom:1px solid #3b4552;
-    margin-bottom:5px;
 }
+#closeProjectMenuBtn{
+    width:30px;height:30px;border:1px solid #4a5665;border-radius:8px;
+    background:#303946;color:#fff;font-size:17px;line-height:1;cursor:pointer;
+}
+#closeProjectMenuBtn:hover{background:#485568;}
 @keyframes projectMenuPop{
     from{opacity:0;transform:translate(-50%,-47%) scale(.97)}
     to{opacity:1;transform:translate(-50%,-50%) scale(1)}
@@ -3977,7 +3977,7 @@ input, textarea, button, select{
         <img src="archivos/toastertext.png">
       </div>
 
-<div class="version2" id="appVersion">v 1.08.07</div>
+<div class="version2" id="appVersion">v 1.08.08</div>
 
 <div id="updateModal" class="updateModal hidden">
     <div class="updateBox">
@@ -4001,6 +4001,8 @@ input, textarea, button, select{
 </div>
 
 <div id="projectMenu" style="display: none;">
+
+    <div id="projectMenuHeader"><span>PROYECTO</span><button id="closeProjectMenuBtn" type="button" aria-label="Cerrar menú de proyectos" onclick="document.getElementById('projectMenu').style.display='none'">×</button></div>
 
     <div
         class="projectMenuItem"
@@ -4094,6 +4096,12 @@ input, textarea, button, select{
         <span id="transformSensitivityValue" style="font-size:11px;color:#aaa;min-width:32px;text-align:right;">1.0x</span>
     </div>
     <div style="font-size:10px;color:#888;margin-top:4px;">Ajusta el tamaño del gizmo para facilitar su selección y manipulación.</div>
+    <div style="font-size:12px;color:#eee;margin:14px 0 10px;">Sensibilidad de movimiento con el gizmo</div>
+    <div style="display:flex;align-items:center;gap:10px;">
+        <input id="gizmoMoveSensitivityInput" type="range" min="0.1" max="5" step="0.1" value="1" style="flex:1;accent-color:#4ea1ff;">
+        <span id="gizmoMoveSensitivityValue" style="font-size:11px;color:#aaa;min-width:32px;text-align:right;">1.0x</span>
+    </div>
+    <div style="font-size:10px;color:#888;margin-top:4px;">Ajusta cuánto se desplaza la cámara al arrastrar el gizmo en una vista de eje.</div>
 </div>
 
 <div style="margin-top:8px;padding:10px;background:#1b1b1b;border:1px solid #333;border-radius:8px;">
@@ -4109,6 +4117,12 @@ input, textarea, button, select{
         <span id="transformSensitivityValue" style="font-size:11px;color:#aaa;min-width:32px;text-align:right;">1.0x</span>
     </div>
     <div style="font-size:10px;color:#888;margin-top:4px;">Ajusta el tamaño de los controles para facilitar su selección y manipulación.</div>
+    <div style="font-size:12px;color:#eee;margin:14px 0 10px;">Sensibilidad de movimiento con el gizmo</div>
+    <div style="display:flex;align-items:center;gap:10px;">
+        <input id="gizmoMoveSensitivityInput" type="range" min="0.1" max="5" step="0.1" value="1" style="flex:1;accent-color:#4ea1ff;">
+        <span id="gizmoMoveSensitivityValue" style="font-size:11px;color:#aaa;min-width:32px;text-align:right;">1.0x</span>
+    </div>
+    <div style="font-size:10px;color:#888;margin-top:4px;">Ajusta cuánto se desplaza la cámara al arrastrar el gizmo en una vista de eje.</div>
 </div>
 
 <div style="margin-top:8px;padding:10px;background:#1b1b1b;border:1px solid #333;border-radius:8px;">
@@ -5189,7 +5203,7 @@ Scale -
 
 </button>
 <button id="openSystemMaterialBtn" class="menuBtn" type="button">Material del sistema</button>
-<button id="openCustomIKBtn" class="menuBtn" type="button">IK personalizado</button>
+<button id="openCustomIKBtn" class="menuBtn" type="button">IK personalizado(beta)</button>
 <button id="openMotionConstraintBtn" class="menuBtn" type="button">Condición de movimiento</button>
    <button id="openRigController" class="menuBtn" type="button">＋ Controlador</button>
             <button id="openRigControlled" class="menuBtn" type="button">↳ Controlado</button>
@@ -6114,12 +6128,13 @@ scene.add(transform);
 
 // Sensibilidades persistentes: se comparten entre las distintas vistas de Settings.
 const EDITOR_CONTROLS_SETTINGS_KEY = "toaster1d_editor_controls_v1";
-let editorControlsSettings = { camera: 1, transform: 1 };
+let editorControlsSettings = { camera: 1, transform: 1, gizmoMove: 1 };
 try {
     const stored = JSON.parse(localStorage.getItem(EDITOR_CONTROLS_SETTINGS_KEY) || "null");
     if (stored && typeof stored === "object") {
         if (Number.isFinite(Number(stored.camera))) editorControlsSettings.camera = Math.max(0.1, Math.min(3, Number(stored.camera)));
         if (Number.isFinite(Number(stored.transform))) editorControlsSettings.transform = Math.max(0.1, Math.min(3, Number(stored.transform)));
+        if (Number.isFinite(Number(stored.gizmoMove))) editorControlsSettings.gizmoMove = Math.max(0.1, Math.min(5, Number(stored.gizmoMove)));
     }
 } catch (error) { console.warn("No se pudieron leer los ajustes de controles:", error); }
 function saveEditorControlsSettings() {
@@ -6136,6 +6151,13 @@ function applyCameraSensitivity(value) {
     document.querySelectorAll("#cameraSensitivityValue").forEach(label => label.textContent = sensitivity.toFixed(1) + "x");
     saveEditorControlsSettings();
 }
+function applyGizmoMoveSensitivity(value) {
+    const sensitivity = Math.max(0.1, Math.min(5, Number(value) || 1));
+    editorControlsSettings.gizmoMove = sensitivity;
+    document.querySelectorAll("#gizmoMoveSensitivityInput").forEach(input => input.value = String(sensitivity));
+    document.querySelectorAll("#gizmoMoveSensitivityValue").forEach(label => label.textContent = sensitivity.toFixed(1) + "x");
+    saveEditorControlsSettings();
+}
 function applyTransformSensitivity(value) {
     const sensitivity = Math.max(0.1, Math.min(3, Number(value) || 1));
     editorControlsSettings.transform = sensitivity;
@@ -6146,8 +6168,10 @@ function applyTransformSensitivity(value) {
 }
 document.querySelectorAll("#cameraSensitivityInput").forEach(input => input.addEventListener("input", event => applyCameraSensitivity(event.target.value)));
 document.querySelectorAll("#transformSensitivityInput").forEach(input => input.addEventListener("input", event => applyTransformSensitivity(event.target.value)));
+document.querySelectorAll("#gizmoMoveSensitivityInput").forEach(input => input.addEventListener("input", event => applyGizmoMoveSensitivity(event.target.value)));
 applyCameraSensitivity(editorControlsSettings.camera);
 applyTransformSensitivity(editorControlsSettings.transform);
+applyGizmoMoveSensitivity(editorControlsSettings.gizmoMove);
 
 /* ========================= */
 /* AUTOKEY */
@@ -6176,29 +6200,28 @@ function autoKeyTransformChanged(){
         saveKeyframe();
     }
 }
+// La selección múltiple se transforma mediante una matriz delta en espacio
+// mundial. Así mover, rotar y escalar conserva las posiciones relativas y
+// funciona también cuando los objetos ya pertenecen a otros grupos.
 transform.addEventListener("objectChange", () => {
     autoKeyTransformChanged();
+    if (!selectionGroup || selectedObjects.length <= 1) return;
+    const start = selectionGroup.userData.multiStart;
+    if (!start) return;
 
-    if (
-        !selectionGroup ||
-        selectedObjects.length <= 1
-    ) return;
+    scene.updateMatrixWorld(true);
+    selectionGroup.updateMatrixWorld(true);
+    const delta = selectionGroup.matrixWorld.clone().multiply(start.groupWorld.clone().invert());
 
-    const delta = new THREE.Vector3();
-
-    delta.subVectors(
-        selectionGroup.position,
-        selectionGroup.userData.lastPos ||
-        selectionGroup.position.clone()
-    );
-
-    selectedObjects.forEach(obj => {
-
-        obj.position.add(delta);
+    selectedObjects.forEach((obj, index) => {
+        const initialWorld = start.objects[index];
+        if (!initialWorld || !obj.parent) return;
+        const nextWorld = delta.clone().multiply(initialWorld);
+        obj.parent.updateMatrixWorld(true);
+        const local = obj.parent.matrixWorld.clone().invert().multiply(nextWorld);
+        local.decompose(obj.position, obj.quaternion, obj.scale);
+        obj.updateMatrix();
     });
-
-    selectionGroup.userData.lastPos =
-        selectionGroup.position.clone();
 });
 markEditorUI(transform);
 transform.userData.editorUI = true;
@@ -6212,8 +6235,20 @@ transform.addEventListener("dragging-changed",(e)=>{
             rotation: [object.rotation.x, object.rotation.y, object.rotation.z],
             scale: object.scale.toArray()
         } : null;
+        if (selectionGroup && selectedObjects.length > 1) {
+            scene.updateMatrixWorld(true);
+            selectionGroup.updateMatrixWorld(true);
+            selectionGroup.userData.multiStart = {
+                groupWorld: selectionGroup.matrixWorld.clone(),
+                objects: selectedObjects.map(obj => {
+                    obj.updateMatrixWorld(true);
+                    return obj.matrixWorld.clone();
+                })
+            };
+        }
     } else {
         autoKeyLastTransform = null;
+        if (selectionGroup) delete selectionGroup.userData.multiStart;
     }
 });
 const gltfLoader = new GLTFLoader();
@@ -8505,6 +8540,7 @@ orbit.addEventListener("change", () => {
 function createAxis(color, axis, labelText) {
     
     const group = new THREE.Group();
+    group.userData.axisView = axis;
     
     // MATERIAL
     const mat = new THREE.MeshBasicMaterial({
@@ -8580,6 +8616,7 @@ gizmoGroup.add(createAxis(0x5599ff,"z","Z"));
 function createAxisNegative(color, axis, labelText) {
 
     const group = new THREE.Group();
+    group.userData.axisView = "n" + axis;
 
     const mat = new THREE.MeshBasicMaterial({
         color,
@@ -8649,6 +8686,7 @@ const centerSphere = new THREE.Mesh(
     })
 );
 
+centerSphere.userData.resetPerspective = true;
 gizmoGroup.add(centerSphere);
 let sprites = [];
 
@@ -9798,84 +9836,121 @@ function getRootObject(obj){
 function closeAddMenu(){
     overlay.style.display = "none";
 }
-gizmoCanvas.addEventListener("pointerdown", (e) => {
-    
-    const rect = gizmoCanvas.getBoundingClientRect();
-    
-    const x = (e.clientX - rect.left) / rect.width;
-    const y = (e.clientY - rect.top) / rect.height;
-    
-    // centro (opcional)
-    if (x > 0.33 && x < 0.66 && y > 0.33 && y < 0.66) {
+let axisGizmoPointer = null;
+let lastAxisGizmoTap = 0;
+gizmoCanvas.addEventListener("pointerdown", e => {
+    if (e.button !== 0) return;
+    axisGizmoPointer = { id:e.pointerId, x:e.clientX, y:e.clientY, lastX:e.clientX, lastY:e.clientY, moved:false };
+    gizmoCanvas.setPointerCapture?.(e.pointerId);
+    e.preventDefault();
+});
+gizmoCanvas.addEventListener("pointermove", e => {
+    const p=axisGizmoPointer;
+    if(!p || p.id!==e.pointerId) return;
+    const dx=e.clientX-p.lastX, dy=e.clientY-p.lastY;
+    if(Math.hypot(e.clientX-p.x,e.clientY-p.y)>4) p.moved=true;
+    if(p.moved && orbit.enabled && !activeAxisView){
+        const offset=camera.position.clone().sub(orbit.target);
+        const spherical=new THREE.Spherical().setFromVector3(offset);
+        const sensitivity=(editorControlsSettings?.camera || 1);
+        spherical.theta-=dx*0.008*sensitivity;
+        spherical.phi=THREE.MathUtils.clamp(spherical.phi-dy*0.008*sensitivity,0.001,Math.PI-0.001);
+        offset.setFromSpherical(spherical);
+        camera.position.copy(orbit.target).add(offset);
+        camera.lookAt(orbit.target);
+        orbit.update();
+    } else if(p.moved && orbit.enabled && activeAxisView){
+        // En una vista ortográfica de eje, arrastrar el gizmo desplaza la cámara
+        // en el plano de la pantalla (arriba/abajo/izquierda/derecha).
+        const sensitivity=(editorControlsSettings?.gizmoMove || 1);
+        const distance=Math.max(camera.position.distanceTo(orbit.target),0.5);
+        const unitsPerPixel=(distance/120)*0.012*sensitivity;
+        const right=new THREE.Vector3().setFromMatrixColumn(camera.matrix,0).normalize();
+        const up=new THREE.Vector3().setFromMatrixColumn(camera.matrix,1).normalize();
+        const shift=right.multiplyScalar(-dx*unitsPerPixel).add(up.multiplyScalar(dy*unitsPerPixel));
+        camera.position.add(shift);
+        orbit.target.add(shift);
+        camera.lookAt(orbit.target);
+        orbit.update();
+    }
+    p.lastX=e.clientX;p.lastY=e.clientY;e.preventDefault();
+});
+function finishAxisGizmoGesture(e){
+    const p=axisGizmoPointer;
+    if(!p || p.id!==e.pointerId) return;
+    axisGizmoPointer=null;
+    if(p.moved) return;
+    const now=Date.now();
+    if(now-lastAxisGizmoTap<360){
+        lastAxisGizmoTap=0;
         resetPerspective();
         return;
     }
-    
-    // izquierda
-    if (x < 0.33 && y > 0.33 && y < 0.66) {
-        setView("nx");
-        return;
-    }
-    
-    // derecha
-    if (x > 0.66 && y > 0.33 && y < 0.66) {
-        setView("x");
-        return;
-    }
-    
-    // arriba
-    if (y < 0.33) {
-        setView("y");
-        return;
-    }
-    
-    // abajo
-    if (y > 0.66) {
-        setView("ny");
-        return;
-    }
-});
+    lastAxisGizmoTap=now;
+    const rect=gizmoCanvas.getBoundingClientRect();
+    gizmoMouse.x=((e.clientX-rect.left)/rect.width)*2-1;
+    gizmoMouse.y=-(((e.clientY-rect.top)/rect.height)*2-1);
+    gizmoRaycaster.setFromCamera(gizmoMouse,gizmoCamera);
+    const hits=gizmoRaycaster.intersectObjects(gizmoGroup.children,true);
+    if(!hits.length) return;
+    let hitObject=hits[0].object;
+    while(hitObject.parent && hitObject.parent!==gizmoGroup) hitObject=hitObject.parent;
+    if(hitObject.userData?.resetPerspective){resetPerspective();return;}
+    if(hitObject.userData?.axisView){setView(hitObject.userData.axisView);return;}
+}
+gizmoCanvas.addEventListener("pointerup",finishAxisGizmoGesture);
+gizmoCanvas.addEventListener("pointercancel",()=>{axisGizmoPointer=null;});
+let activeAxisView = null;
 function setView(dir) {
-    
-    const distance = camera.position.length();
-    
-    const views = {
-        x: new THREE.Vector3(distance, 0, 0),
-        nx: new THREE.Vector3(-distance, 0, 0),
-        y: new THREE.Vector3(0, distance, 0),
-        ny: new THREE.Vector3(0, -distance, 0),
+    const directions = {
+        x: new THREE.Vector3(1,0,0), nx: new THREE.Vector3(-1,0,0),
+        y: new THREE.Vector3(0,1,0), ny: new THREE.Vector3(0,-1,0),
+        z: new THREE.Vector3(0,0,1), nz: new THREE.Vector3(0,0,-1)
     };
-    
-    const target = views[dir];
-    if (!target) return;
-    
-    animateCameraTo(target);
+    const direction = directions[dir];
+    if (!direction) return;
+
+    // Fijar el objetivo en el origen y conservar únicamente la distancia actual (zoom).
+    const distance = Math.max(camera.position.distanceTo(orbit.target), 0.5);
+    orbit.target.set(0,0,0);
+    activeAxisView = dir;
+    orbit.enableRotate = false;
+    orbit.enablePan = false;
+    orbit.enableZoom = true;
+
+    // En las vistas superior/inferior se define un up estable para evitar el giro de cámara.
+    if (dir === "y") camera.up.set(0,0,-1);
+    else if (dir === "ny") camera.up.set(0,0,1);
+    else camera.up.set(0,1,0);
+    camera.updateProjectionMatrix();
+    animateCameraTo(direction.multiplyScalar(distance));
 }
 function resetPerspective() {
-    orbit.target.set(0, 0, 0);
-    
-    camera.position.set(4, 4, 4);
-    camera.lookAt(0, 0, 0);
-    
-    orbit.update();
+    activeAxisView = null;
+    orbit.enableRotate = true;
+    orbit.enablePan = true;
+    orbit.enableZoom = true;
+    camera.up.set(0,1,0);
+    orbit.target.set(0,0,0);
+    animateCameraTo(new THREE.Vector3(4,4,4));
 }
 function animateCameraTo(target){
-
     const startPos = camera.position.clone();
-
     let t = 0;
-
     function step(){
-        t += 0.08;
-
-        camera.position.lerpVectors(startPos, target, t);
-        camera.lookAt(0,0,0);
-
+        t = Math.min(1, t + 0.08);
+        // Suavizado de entrada/salida sin permitir desviaciones del eje al finalizar.
+        const eased = t*t*(3-2*t);
+        camera.position.lerpVectors(startPos, target, eased);
+        camera.lookAt(orbit.target);
         orbit.update();
-
         if(t < 1) requestAnimationFrame(step);
+        else {
+            camera.position.copy(target);
+            camera.lookAt(orbit.target);
+            orbit.update();
+        }
     }
-
     step();
 }
 const textureLoader = new THREE.TextureLoader();
@@ -10833,40 +10908,29 @@ function selectMultipleInBox(x1, y1, x2, y2){
 }
 
 function updateSelectionGroup(){
-
-    // limpiar grupo anterior
     if (selectionGroup) {
-
+        transform.detach();
         scene.remove(selectionGroup);
+        selectionGroup = null;
     }
-
     if (selectedObjects.length <= 1) {
-
-        if (selectedObjects.length === 1) {
-
-            transform.attach(selectedObjects[0]);
-        }
-
+        if (selectedObjects.length === 1) transform.attach(selectedObjects[0]);
         return;
     }
-
-    // calcular centro
+    scene.updateMatrixWorld(true);
     const center = new THREE.Vector3();
-
     selectedObjects.forEach(obj => {
-
-        center.add(obj.position);
+        const world = new THREE.Vector3();
+        obj.getWorldPosition(world);
+        center.add(world);
     });
-
     center.divideScalar(selectedObjects.length);
-
-    // crear grupo virtual
     selectionGroup = new THREE.Object3D();
-
+    selectionGroup.name = "Toaster Multi Selection";
     selectionGroup.position.copy(center);
-
+    selectionGroup.userData.editorUI = true;
     scene.add(selectionGroup);
-
+    selectionGroup.updateMatrixWorld(true);
     transform.attach(selectionGroup);
 }
 function unlockCamera(){
