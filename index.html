@@ -1621,8 +1621,7 @@ button {
 }
 #renderMenu,
 #renderOverlay,
-#renderResult,
-#videoExportOptions{
+#renderResult{
 
     position:fixed;
     inset:0;
@@ -1659,16 +1658,6 @@ button {
     font-family:sans-serif;
 }
 
-
-/* Opciones de exportación de vídeo */
-#videoExportOptions{position:fixed;inset:0;display:none;justify-content:center;align-items:center;background:rgba(0,0,0,.76);z-index:1000;padding:16px;box-sizing:border-box}
-.videoExportWindow{width:min(390px,100%);background:#292929;border:1px solid #484848;border-radius:12px;overflow:hidden;color:#fff;box-shadow:0 18px 55px #0009}
-.videoExportBody{padding:16px;display:grid;gap:13px}
-.videoExportBody label{display:grid;gap:6px;font-size:13px;color:#ccc}
-.videoExportBody select{width:100%;padding:11px;background:#191919;color:#fff;border:1px solid #555;border-radius:7px;font-size:14px}
-.videoExportNote{font-size:12px;color:#aaa;line-height:1.45;margin:0}
-#startVideoRenderBtn{width:100%;padding:12px;border:0;border-radius:7px;background:#3978d4;color:white;font-weight:600;font-size:14px;cursor:pointer}
-#startVideoRenderBtn:hover{background:#4889e5}
 .renderHeader{
 
     height:42px;
@@ -4849,31 +4838,6 @@ box-shadow:0 4px 12px rgba(0,0,0,.35);
 
 </div>
 
-<!-- VIDEO EXPORT OPTIONS -->
-<div id="videoExportOptions" role="dialog" aria-modal="true" aria-label="Opciones de exportación de vídeo">
-  <div class="videoExportWindow">
-    <div class="renderHeader">
-      <strong>Exportar vídeo</strong>
-      <button id="closeVideoExportOptions" type="button" aria-label="Cerrar">×</button>
-    </div>
-    <div class="videoExportBody">
-      <label>Formato de archivo
-        <select id="videoExportFormat">
-          <option value="webm" selected>WebM · VP8</option>
-        </select>
-      </label>
-      <label>Calidad
-        <select id="videoExportQuality">
-          <option value="standard">Estándar</option>
-          <option value="high" selected>Alta</option>
-        </select>
-      </label>
-      <p class="videoExportNote">Se conservarán los FPS y el rango de fotogramas configurados en la línea de tiempo. La resolución será la del viewport actual.</p>
-      <button id="startVideoRenderBtn" type="button">Renderizar vídeo</button>
-    </div>
-  </div>
-</div>
-
 <!-- RENDERING OVERLAY -->
 
 <div id="renderOverlay">
@@ -4926,7 +4890,7 @@ box-shadow:0 4px 12px rgba(0,0,0,.35);
 
         <a
             id="downloadRenderBtn"
-            download="Toaster1D_render.webm"
+            download="Toaster1D_animation.webm"
         >
             Descargar
         </a>
@@ -4985,7 +4949,7 @@ box-shadow:0 4px 12px rgba(0,0,0,.35);
 <!-- DOWNLOAD NOTICE -->
 <div id="downloadNoticeOverlay" role="dialog" aria-modal="true" aria-labelledby="downloadNoticeText">
     <div class="downloadNoticeWindow">
-        <p id="downloadNoticeText">Descarga completa. El archivo ZIP contiene tu vídeo en formato WebM.</p>
+        <p id="downloadNoticeText">Descarga completa. Tu vídeo se descarga directamente en formato .webm.</p>
         <button id="closeDownloadNoticeBtn" type="button">OK</button>
     </div>
 </div>
@@ -12620,7 +12584,7 @@ renderer.domElement.addEventListener("click", function () {
 });
 // El render solo se puede detener con el botón Cancelar renderizado.
 let renderVideoObjectUrl = null;
-let renderZipObjectUrl = null;
+let renderZipObjectUrl = null; // Conservado por compatibilidad con versiones anteriores.
 
 // Persist generated WebM files in IndexedDB so the gallery survives app restarts.
 const VIDEO_GALLERY_DB = "Toaster1DVideoGallery";
@@ -12645,16 +12609,17 @@ function openVideoGalleryDb() {
     return videoGalleryDbPromise;
 }
 
-async function saveVideoToGallery(blob) {
+async function saveVideoToGallery(blob, zipBlob) {
     const db = await openVideoGalleryDb();
     const id = (window.crypto && crypto.randomUUID)
         ? crypto.randomUUID()
         : "video-" + Date.now() + "-" + Math.floor(Math.random() * 1000000);
     const item = {
         id,
-        name: "Toaster1D_render_" + new Date().toISOString().replace(/[:.]/g, "-") + ".webm",
+        name: "Toaster1D_animation_" + new Date().toISOString().replace(/[:.]/g, "-") + ".webm",
         createdAt: Date.now(),
-        blob: new Blob([blob], { type: "video/webm" })
+        blob: new Blob([blob], { type: "video/webm" }),
+        zipBlob: zipBlob || null
     };
     await new Promise((resolve, reject) => {
         const tx = db.transaction(VIDEO_GALLERY_STORE, "readwrite");
@@ -12687,55 +12652,6 @@ async function deleteVideoFromGallery(id) {
     });
 }
 
-// Create a standards-compliant ZIP containing the generated WebM (no external library required).
-function createVideoZipBlob(videoBlob, fileName = "Toaster1D_render.webm") {
-    const encoder = new TextEncoder();
-    const nameBytes = encoder.encode(fileName);
-    const bytesPromise = videoBlob.arrayBuffer();
-    const crc32 = (data) => {
-        let crc = 0xffffffff;
-        for (let i = 0; i < data.length; i++) {
-            crc ^= data[i];
-            for (let j = 0; j < 8; j++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
-        }
-        return (crc ^ 0xffffffff) >>> 0;
-    };
-    const u16 = (view, offset, value) => view.setUint16(offset, value, true);
-    const u32 = (view, offset, value) => view.setUint32(offset, value >>> 0, true);
-    return bytesPromise.then(buffer => {
-        const data = new Uint8Array(buffer);
-        const crc = crc32(data);
-        const local = new Uint8Array(30 + nameBytes.length);
-        const lv = new DataView(local.buffer);
-        u32(lv, 0, 0x04034b50); u16(lv, 4, 20); u16(lv, 6, 0x0800);
-        u16(lv, 8, 0); u16(lv, 10, 0); u16(lv, 12, 0);
-        u32(lv, 14, crc); u32(lv, 18, data.length); u32(lv, 22, data.length);
-        u16(lv, 26, nameBytes.length); u16(lv, 28, 0); local.set(nameBytes, 30);
-        const central = new Uint8Array(46 + nameBytes.length);
-        const cv = new DataView(central.buffer);
-        u32(cv, 0, 0x02014b50); u16(cv, 4, 20); u16(cv, 6, 20);
-        u16(cv, 8, 0x0800); u16(cv, 10, 0); u16(cv, 12, 0); u16(cv, 14, 0);
-        u32(cv, 16, crc); u32(cv, 20, data.length); u32(cv, 24, data.length);
-        u16(cv, 28, nameBytes.length); u16(cv, 30, 0); u16(cv, 32, 0);
-        u16(cv, 34, 0); u16(cv, 36, 0); u32(cv, 38, 0); u32(cv, 42, 0);
-        central.set(nameBytes, 46);
-        const end = new Uint8Array(22);
-        const ev = new DataView(end.buffer);
-        u32(ev, 0, 0x06054b50); u16(ev, 4, 0); u16(ev, 6, 0);
-        u16(ev, 8, 1); u16(ev, 10, 1); u32(ev, 12, central.length);
-        u32(ev, 16, local.length + data.length); u16(ev, 20, 0);
-        return new Blob([local, data, central, end], { type: "application/zip" });
-    });
-}
-
-function downloadBlob(blob, fileName) {
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url; link.download = fileName;
-    document.body.appendChild(link); link.click(); link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-}
-
 function showDownloadNotice() {
     document.getElementById("downloadNoticeOverlay").style.display = "flex";
 }
@@ -12749,18 +12665,9 @@ document.getElementById("downloadNoticeOverlay").addEventListener("click", event
     if (event.target.id === "downloadNoticeOverlay") closeDownloadNotice();
 });
 
-// Download the generated WebM wrapped inside a ZIP archive.
-downloadRenderBtn.addEventListener("click", async (event) => {
-    event.preventDefault();
-    if (!window.latestRenderedWebM) return;
-    try {
-        const zipBlob = await createVideoZipBlob(window.latestRenderedWebM, "Toaster1D_render.webm");
-        downloadBlob(zipBlob, "Toaster1D_Video.zip");
-        showDownloadNotice();
-    } catch (error) {
-        console.error("No se pudo crear el ZIP del vídeo:", error);
-        alert("No se pudo preparar el ZIP. Inténtalo nuevamente.");
-    }
+// The browser/Appilix handles the actual download; this displays the requested notice.
+downloadRenderBtn.addEventListener("click", () => {
+    window.setTimeout(showDownloadNotice, 250);
 });
 
 const videoGalleryOverlay = document.getElementById("videoGalleryOverlay");
@@ -12803,16 +12710,14 @@ async function refreshVideoGallery() {
             const downloadBtn = document.createElement("button");
             downloadBtn.type = "button";
             downloadBtn.textContent = "Descargar";
-            downloadBtn.addEventListener("click", async () => {
-                try {
-                    const webmName = (item.name || "Toaster1D_render.webm").replace(/\.(mp4|zip)$/i, ".webm");
-                    const zipBlob = await createVideoZipBlob(item.blob, webmName);
-                    downloadBlob(zipBlob, webmName.replace(/\.webm$/i, ".zip"));
-                    showDownloadNotice();
-                } catch (error) {
-                    console.error("No se pudo crear el ZIP:", error);
-                    alert("No se pudo preparar el ZIP. Inténtalo nuevamente.");
-                }
+            downloadBtn.addEventListener("click", () => {
+                const url = URL.createObjectURL(new Blob([item.blob], { type: "video/webm" }));
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = (item.name || "Toaster1D_animation.webm").replace(/\.zip$/i, ".webm").replace(/\.pdf$/i, ".webm");
+                document.body.appendChild(link); link.click(); link.remove();
+                window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+                showDownloadNotice();
             });
             const deleteBtn = document.createElement("button");
             deleteBtn.type = "button";
@@ -12898,7 +12803,7 @@ async function buildRenderZip(videoBlob, frameFiles, onProgress) {
 
     const localHeader = concatBytes([
         zipU32(0x04034b50), // local file header
-        zipU16(20), zipU16(0x0800), zipU16(0), // version, UTF-8 filename, STORE
+        zipU16(20), zipU16(0), zipU16(0), // version, flags, STORE
         zipU16(dosTime), zipU16(dosDate),
         zipU32(checksum), zipU32(size), zipU32(size),
         zipU16(name.length), zipU16(0), name
@@ -12906,7 +12811,7 @@ async function buildRenderZip(videoBlob, frameFiles, onProgress) {
 
     const centralHeader = concatBytes([
         zipU32(0x02014b50), // central directory header
-        zipU16(20), zipU16(20), zipU16(0x0800), zipU16(0),
+        zipU16(20), zipU16(20), zipU16(0), zipU16(0),
         zipU16(dosTime), zipU16(dosDate),
         zipU32(checksum), zipU32(size), zipU32(size),
         zipU16(name.length), zipU16(0), zipU16(0),
@@ -13026,25 +12931,8 @@ document.getElementById("cancelRenderBtn").addEventListener("click", () => {
     b.disabled = true; b.textContent = "Cancelando...";
     renderPercent.textContent = "Cancelando renderizado...";
 });
-const videoExportOptions = document.getElementById("videoExportOptions");
-document.getElementById("renderVideoBtn").onclick = () => {
+document.getElementById("renderVideoBtn").onclick = async () => {
     renderMenu.style.display = "none";
-    videoExportOptions.style.display = "flex";
-};
-document.getElementById("closeVideoExportOptions").onclick = () => {
-    videoExportOptions.style.display = "none";
-    renderMenu.style.display = "flex";
-};
-videoExportOptions.addEventListener("click", event => {
-    if (event.target === videoExportOptions) {
-        videoExportOptions.style.display = "none";
-        renderMenu.style.display = "flex";
-    }
-});
-document.getElementById("startVideoRenderBtn").onclick = async () => {
-    videoExportOptions.style.display = "none";
-    const exportFormat = document.getElementById("videoExportFormat").value;
-    const exportQuality = document.getElementById("videoExportQuality").value;
     const fpsValue = Number.parseInt(fpsInput.value, 10);
     const startValue = Number.parseInt(startInput.value, 10);
     const endValue = Number.parseInt(endInput.value, 10);
@@ -13079,7 +12967,7 @@ document.getElementById("startVideoRenderBtn").onclick = async () => {
         if (!width || !height) throw new Error("La resolución del viewport no es válida.");
         const config = {
             codec: "vp8", width, height,
-            bitrate: Math.max(1200000, Math.min(40000000, width * height * renderFps * (exportQuality === "high" ? 0.16 : 0.08))),
+            bitrate: Math.max(2500000, Math.min(30000000, width * height * renderFps * 0.12)),
             framerate: renderFps,
             latencyMode: "quality"
         };
@@ -13141,26 +13029,26 @@ document.getElementById("startVideoRenderBtn").onclick = async () => {
 
         const videoBlob = buildWebMFromChunks(encodedFrames, width, height, renderFps);
         if (!videoBlob.size) throw new Error("El vídeo se generó vacío.");
-        let finalVideoBlob = videoBlob;
-        const fileExtension = "webm";
-        const mimeType = "video/webm";
-        const formatLabel = "WEBM";
-        const finalStatus = document.getElementById("renderStatusLabel");
-        if (!finalVideoBlob || !finalVideoBlob.size) throw new Error("El vídeo exportado está vacío.");
-        window.latestRenderedWebM = finalVideoBlob;
         if (renderVideoObjectUrl) URL.revokeObjectURL(renderVideoObjectUrl);
-        renderVideoObjectUrl = URL.createObjectURL(finalVideoBlob);
+        renderVideoObjectUrl = URL.createObjectURL(videoBlob);
         renderVideoPreview.pause();
         renderVideoPreview.src = renderVideoObjectUrl;
         renderVideoPreview.load();
-        downloadRenderBtn.href = renderVideoObjectUrl;
-        downloadRenderBtn.download = "Toaster1D_render." + fileExtension;
-        downloadRenderBtn.textContent = "Descargar " + formatLabel;
-        downloadRenderBtn.setAttribute("type", mimeType);
-        try { await saveVideoToGallery(finalVideoBlob); }
-        catch (galleryError) { console.warn("No se pudo guardar en la galería:", galleryError); }
+
         renderPercent.textContent = "100%";
-        if (finalStatus) finalStatus.textContent = formatLabel + " listo";
+        const completeStatus = document.getElementById("renderStatusLabel");
+        if (completeStatus) completeStatus.textContent = "Vídeo WebM listo";
+        renderBarFill.style.width = "100%";
+        if (renderZipObjectUrl) {
+            URL.revokeObjectURL(renderZipObjectUrl);
+            renderZipObjectUrl = null;
+        }
+        downloadRenderBtn.href = renderVideoObjectUrl;
+        downloadRenderBtn.download = "Toaster1D_render.webm";
+        downloadRenderBtn.textContent = "Descargar vídeo WebM";
+        downloadRenderBtn.setAttribute("type", "video/webm");
+        try { await saveVideoToGallery(videoBlob, null); }
+        catch (galleryError) { console.warn("No se pudo guardar en la galería:", galleryError); }
         renderResult.style.display = "flex";
     } catch (error) {
         if (error && error.message === "RENDER_CANCELLED") {
@@ -18246,21 +18134,17 @@ async function listSavedProjects(){
 }
 
 async function saveNamedProject(name){
+    syncActiveScriptCode?.();
+    await projectSkyboxReadPromise;
     const cleanName = String(name || "").trim().slice(0,60);
     if(!cleanName) throw new Error("Escribe un nombre para el proyecto.");
-    showProjectLoading("Guardando proyecto","Guardando escena completa en este dispositivo...");
-    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-    try{
-        syncActiveScriptCode?.();
-        await projectSkyboxReadPromise;
-        const id = activeProjectId || ((crypto.randomUUID && crypto.randomUUID()) || ("project-"+Date.now()+"-"+Math.floor(Math.random()*100000)));
-        const record = buildProjectSnapshot(cleanName,id);
-        await putProjectRecord(record);
-        activeProjectId = id;
-        activeProjectName = cleanName;
-        await updateProjectList();
-        return record;
-    }finally{hideProjectLoading();}
+    const id = activeProjectId || ((crypto.randomUUID && crypto.randomUUID()) || ("project-"+Date.now()+"-"+Math.floor(Math.random()*100000)));
+    const record = buildProjectSnapshot(cleanName,id);
+    await putProjectRecord(record);
+    activeProjectId = id;
+    activeProjectName = cleanName;
+    await updateProjectList();
+    return record;
 }
 
 function updateAutosaveLabel(message){
@@ -18430,7 +18314,7 @@ function restoreLoadedMotionConstraints(roots){
     });
 }
 
-async function loadProjectRecordInternal(record){
+async function loadProjectRecord(record){
     if(!record || !Array.isArray(record.roots)) throw new Error("El proyecto no contiene datos válidos.");
     clearCurrentProjectObjects();
     const objectLoader = new THREE.ObjectLoader();
@@ -18529,44 +18413,6 @@ async function loadProjectRecordInternal(record){
     if(record.selectedId && uuidMap.has(record.selectedId)) select(uuidMap.get(record.selectedId));
     else if(typeof updateTexturePanelVisibility === "function") updateTexturePanelVisibility(null);
     scheduleProjectAutosave();
-}
-
-// Pantalla de carga compartida para abrir y guardar proyectos.
-function ensureProjectLoadingOverlay(){
-    if(document.getElementById("projectLoadingOverlay")) return;
-    const style=document.createElement("style");
-    style.textContent=`
-      #projectLoadingOverlay{position:fixed;inset:0;z-index:2000000;display:none;align-items:center;justify-content:center;background:rgba(8,9,12,.88);backdrop-filter:blur(9px);color:#fff;font-family:Segoe UI,Arial,sans-serif}
-      #projectLoadingOverlay .plCard{width:min(340px,calc(100vw - 48px));padding:26px 22px;border:1px solid #414752;border-radius:16px;background:linear-gradient(145deg,#20242b,#13161b);box-shadow:0 24px 80px #000a;text-align:center}
-      #projectLoadingOverlay .plLogo{width:42px;height:42px;margin:0 auto 15px;border-radius:12px;background:linear-gradient(145deg,#ffad55,#e56b20);display:grid;place-items:center;color:#171717;font-size:21px;font-weight:900;box-shadow:0 0 28px #f58a3c55}
-      #projectLoadingOverlay strong{display:block;font-size:15px;letter-spacing:.2px}
-      #projectLoadingOverlay .plMessage{margin-top:8px;color:#aeb5c0;font-size:12px}
-      #projectLoadingOverlay .plTrack{height:5px;margin-top:22px;border-radius:20px;background:#343943;overflow:hidden}
-      #projectLoadingOverlay .plBar{height:100%;width:35%;border-radius:20px;background:linear-gradient(90deg,#e87932,#ffc078);animation:plMove 1.15s ease-in-out infinite alternate}
-      #projectLoadingOverlay .plFoot{margin-top:12px;color:#737d8c;font-size:10px;letter-spacing:1.2px}
-      @keyframes plMove{from{transform:translateX(-5%)}to{transform:translateX(190%)}}
-    `;
-    document.head.appendChild(style);
-    const overlay=document.createElement("div");
-    overlay.id="projectLoadingOverlay";
-    overlay.innerHTML='<div class="plCard"><div class="plLogo">T</div><strong id="projectLoadingTitle">Procesando proyecto</strong><div class="plMessage" id="projectLoadingMessage">Preparando escena...</div><div class="plTrack"><div class="plBar"></div></div><div class="plFoot">TOASTER 1D</div></div>';
-    document.body.appendChild(overlay);
-}
-function showProjectLoading(title,message){
-    ensureProjectLoadingOverlay();
-    document.getElementById("projectLoadingTitle").textContent=title||"Procesando proyecto";
-    document.getElementById("projectLoadingMessage").textContent=message||"Preparando...";
-    document.getElementById("projectLoadingOverlay").style.display="flex";
-}
-function hideProjectLoading(){
-    const overlay=document.getElementById("projectLoadingOverlay");
-    if(overlay) overlay.style.display="none";
-}
-async function loadProjectRecord(record){
-    showProjectLoading("Cargando proyecto","Restaurando objetos, materiales y configuración...");
-    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-    try{return await loadProjectRecordInternal(record);}
-    finally{hideProjectLoading();}
 }
 
 // Biblioteca local de modelos: independiente de los proyectos completos.
