@@ -4859,8 +4859,7 @@ box-shadow:0 4px 12px rgba(0,0,0,.35);
     <div class="videoExportBody">
       <label>Formato de archivo
         <select id="videoExportFormat">
-          <option value="mp4">MP4 · H.264 (recomendado)</option>
-          <option value="webm">WebM · VP8</option>
+          <option value="webm" selected>WebM · VP8</option>
         </select>
       </label>
       <label>Calidad
@@ -4927,7 +4926,7 @@ box-shadow:0 4px 12px rgba(0,0,0,.35);
 
         <a
             id="downloadRenderBtn"
-            download="Toaster1D_render.mp4"
+            download="Toaster1D_render.webm"
         >
             Descargar
         </a>
@@ -4986,7 +4985,7 @@ box-shadow:0 4px 12px rgba(0,0,0,.35);
 <!-- DOWNLOAD NOTICE -->
 <div id="downloadNoticeOverlay" role="dialog" aria-modal="true" aria-labelledby="downloadNoticeText">
     <div class="downloadNoticeWindow">
-        <p id="downloadNoticeText">descarga completa.si el archivo esta en formato pdf cambiar el nombre del archivo a .webm</p>
+        <p id="downloadNoticeText">Descarga completa. El archivo ZIP contiene tu vídeo en formato WebM.</p>
         <button id="closeDownloadNoticeBtn" type="button">OK</button>
     </div>
 </div>
@@ -12623,41 +12622,6 @@ renderer.domElement.addEventListener("click", function () {
 let renderVideoObjectUrl = null;
 let renderZipObjectUrl = null;
 
-// Convierte el WebM generado por el render en un MP4 H.264 real usando FFmpeg.wasm.
-let toasterFFmpegPromise = null;
-async function convertRenderToMp4(inputBlob, onProgress) {
-    if (!(inputBlob instanceof Blob) || !inputBlob.size) throw new Error("No hay un vídeo válido para convertir.");
-    if (inputBlob.type === "video/mp4") return inputBlob;
-    if (!toasterFFmpegPromise) {
-        toasterFFmpegPromise = (async () => {
-            const { FFmpeg } = await import("https://esm.sh/@ffmpeg/ffmpeg@0.12.10");
-            const { toBlobURL } = await import("https://esm.sh/@ffmpeg/util@0.12.1");
-            const ffmpeg = new FFmpeg();
-            const base = "https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd";
-            const coreURL = await toBlobURL(base + "/ffmpeg-core.js", "text/javascript");
-            const wasmURL = await toBlobURL(base + "/ffmpeg-core.wasm", "application/wasm");
-            await ffmpeg.load({ coreURL, wasmURL });
-            return ffmpeg;
-        })().catch(error => { toasterFFmpegPromise = null; throw error; });
-    }
-    const ffmpeg = await toasterFFmpegPromise;
-    const inputName = "toaster_input_" + Date.now() + ".webm";
-    const outputName = "toaster_output_" + Date.now() + ".mp4";
-    const progressHandler = ({ progress }) => { if (onProgress) onProgress(Math.max(0, Math.min(100, Math.round(progress * 100)))); };
-    ffmpeg.on("progress", progressHandler);
-    try {
-        await ffmpeg.writeFile(inputName, new Uint8Array(await inputBlob.arrayBuffer()));
-        await ffmpeg.exec(["-i", inputName, "-map", "0:v:0", "-map", "0:a?", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", outputName]);
-        const data = await ffmpeg.readFile(outputName);
-        if (!data || !data.length) throw new Error("FFmpeg no produjo un MP4 válido.");
-        return new Blob([data], { type: "video/mp4" });
-    } finally {
-        ffmpeg.off("progress", progressHandler);
-        try { await ffmpeg.deleteFile(inputName); } catch (_) {}
-        try { await ffmpeg.deleteFile(outputName); } catch (_) {}
-    }
-}
-
 // Persist generated WebM files in IndexedDB so the gallery survives app restarts.
 const VIDEO_GALLERY_DB = "Toaster1DVideoGallery";
 const VIDEO_GALLERY_STORE = "videos";
@@ -12688,9 +12652,9 @@ async function saveVideoToGallery(blob) {
         : "video-" + Date.now() + "-" + Math.floor(Math.random() * 1000000);
     const item = {
         id,
-        name: "Toaster1D_render_" + new Date().toISOString().replace(/[:.]/g, "-") + ".mp4",
+        name: "Toaster1D_render_" + new Date().toISOString().replace(/[:.]/g, "-") + ".webm",
         createdAt: Date.now(),
-        blob: new Blob([blob], { type: "video/mp4" })
+        blob: new Blob([blob], { type: "video/webm" })
     };
     await new Promise((resolve, reject) => {
         const tx = db.transaction(VIDEO_GALLERY_STORE, "readwrite");
@@ -12723,6 +12687,55 @@ async function deleteVideoFromGallery(id) {
     });
 }
 
+// Create a standards-compliant ZIP containing the generated WebM (no external library required).
+function createVideoZipBlob(videoBlob, fileName = "Toaster1D_render.webm") {
+    const encoder = new TextEncoder();
+    const nameBytes = encoder.encode(fileName);
+    const bytesPromise = videoBlob.arrayBuffer();
+    const crc32 = (data) => {
+        let crc = 0xffffffff;
+        for (let i = 0; i < data.length; i++) {
+            crc ^= data[i];
+            for (let j = 0; j < 8; j++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+        }
+        return (crc ^ 0xffffffff) >>> 0;
+    };
+    const u16 = (view, offset, value) => view.setUint16(offset, value, true);
+    const u32 = (view, offset, value) => view.setUint32(offset, value >>> 0, true);
+    return bytesPromise.then(buffer => {
+        const data = new Uint8Array(buffer);
+        const crc = crc32(data);
+        const local = new Uint8Array(30 + nameBytes.length);
+        const lv = new DataView(local.buffer);
+        u32(lv, 0, 0x04034b50); u16(lv, 4, 20); u16(lv, 6, 0x0800);
+        u16(lv, 8, 0); u16(lv, 10, 0); u16(lv, 12, 0);
+        u32(lv, 14, crc); u32(lv, 18, data.length); u32(lv, 22, data.length);
+        u16(lv, 26, nameBytes.length); u16(lv, 28, 0); local.set(nameBytes, 30);
+        const central = new Uint8Array(46 + nameBytes.length);
+        const cv = new DataView(central.buffer);
+        u32(cv, 0, 0x02014b50); u16(cv, 4, 20); u16(cv, 6, 20);
+        u16(cv, 8, 0x0800); u16(cv, 10, 0); u16(cv, 12, 0); u16(cv, 14, 0);
+        u32(cv, 16, crc); u32(cv, 20, data.length); u32(cv, 24, data.length);
+        u16(cv, 28, nameBytes.length); u16(cv, 30, 0); u16(cv, 32, 0);
+        u16(cv, 34, 0); u16(cv, 36, 0); u32(cv, 38, 0); u32(cv, 42, 0);
+        central.set(nameBytes, 46);
+        const end = new Uint8Array(22);
+        const ev = new DataView(end.buffer);
+        u32(ev, 0, 0x06054b50); u16(ev, 4, 0); u16(ev, 6, 0);
+        u16(ev, 8, 1); u16(ev, 10, 1); u32(ev, 12, central.length);
+        u32(ev, 16, local.length + data.length); u16(ev, 20, 0);
+        return new Blob([local, data, central, end], { type: "application/zip" });
+    });
+}
+
+function downloadBlob(blob, fileName) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = fileName;
+    document.body.appendChild(link); link.click(); link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
 function showDownloadNotice() {
     document.getElementById("downloadNoticeOverlay").style.display = "flex";
 }
@@ -12736,9 +12749,18 @@ document.getElementById("downloadNoticeOverlay").addEventListener("click", event
     if (event.target.id === "downloadNoticeOverlay") closeDownloadNotice();
 });
 
-// The browser/Appilix handles the actual download; this displays the requested notice.
-downloadRenderBtn.addEventListener("click", () => {
-    window.setTimeout(showDownloadNotice, 250);
+// Download the generated WebM wrapped inside a ZIP archive.
+downloadRenderBtn.addEventListener("click", async (event) => {
+    event.preventDefault();
+    if (!window.latestRenderedWebM) return;
+    try {
+        const zipBlob = await createVideoZipBlob(window.latestRenderedWebM, "Toaster1D_render.webm");
+        downloadBlob(zipBlob, "Toaster1D_Video.zip");
+        showDownloadNotice();
+    } catch (error) {
+        console.error("No se pudo crear el ZIP del vídeo:", error);
+        alert("No se pudo preparar el ZIP. Inténtalo nuevamente.");
+    }
 });
 
 const videoGalleryOverlay = document.getElementById("videoGalleryOverlay");
@@ -12783,16 +12805,14 @@ async function refreshVideoGallery() {
             downloadBtn.textContent = "Descargar";
             downloadBtn.addEventListener("click", async () => {
                 try {
-                    const mp4 = await convertRenderToMp4(item.blob, percent => { downloadBtn.textContent = "Convirtiendo " + percent + "%"; });
-                    const url = URL.createObjectURL(mp4);
-                    const link = document.createElement("a");
-                    link.href = url;
-                    link.download = (item.name || "Toaster1D_render.mp4").replace(/\.webm$/i, ".mp4").replace(/\.zip$/i, ".mp4");
-                    document.body.appendChild(link); link.click(); link.remove();
-                    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-                    downloadBtn.textContent = "Descargar";
+                    const webmName = (item.name || "Toaster1D_render.webm").replace(/\.(mp4|zip)$/i, ".webm");
+                    const zipBlob = await createVideoZipBlob(item.blob, webmName);
+                    downloadBlob(zipBlob, webmName.replace(/\.webm$/i, ".zip"));
                     showDownloadNotice();
-                } catch (error) { downloadBtn.textContent = "Descargar"; alert("No se pudo convertir a MP4: " + (error.message || error)); }
+                } catch (error) {
+                    console.error("No se pudo crear el ZIP:", error);
+                    alert("No se pudo preparar el ZIP. Inténtalo nuevamente.");
+                }
             });
             const deleteBtn = document.createElement("button");
             deleteBtn.type = "button";
@@ -13122,20 +13142,12 @@ document.getElementById("startVideoRenderBtn").onclick = async () => {
         const videoBlob = buildWebMFromChunks(encodedFrames, width, height, renderFps);
         if (!videoBlob.size) throw new Error("El vídeo se generó vacío.");
         let finalVideoBlob = videoBlob;
-        const fileExtension = exportFormat === "mp4" ? "mp4" : "webm";
-        const mimeType = exportFormat === "mp4" ? "video/mp4" : "video/webm";
-        const formatLabel = exportFormat.toUpperCase();
+        const fileExtension = "webm";
+        const mimeType = "video/webm";
+        const formatLabel = "WEBM";
         const finalStatus = document.getElementById("renderStatusLabel");
-        if (exportFormat === "mp4") {
-            renderPercent.textContent = "Convirtiendo a MP4...";
-            if (finalStatus) finalStatus.textContent = "Codificando MP4 H.264";
-            renderBarFill.style.width = "100%";
-            finalVideoBlob = await convertRenderToMp4(videoBlob, percent => {
-                renderPercent.textContent = percent + "%";
-                if (finalStatus) finalStatus.textContent = "Codificando MP4 H.264";
-            });
-        }
         if (!finalVideoBlob || !finalVideoBlob.size) throw new Error("El vídeo exportado está vacío.");
+        window.latestRenderedWebM = finalVideoBlob;
         if (renderVideoObjectUrl) URL.revokeObjectURL(renderVideoObjectUrl);
         renderVideoObjectUrl = URL.createObjectURL(finalVideoBlob);
         renderVideoPreview.pause();
