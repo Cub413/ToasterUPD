@@ -4033,7 +4033,7 @@ input, textarea, button, select{
         <img src="archivos/toastertext.png">
       </div>
 
-<div class="version2" id="appVersion">v 1.08.08</div>
+<div class="version2" id="appVersion">v 1.09.01</div>
 
 <div id="updateModal" class="updateModal hidden">
     <div class="updateBox">
@@ -4963,7 +4963,7 @@ box-shadow:0 4px 12px rgba(0,0,0,.35);
 </div>
 
 <!-- NEW PROJECT TYPE SELECTOR -->
-<div id="newProjectTypeOverlay" role="dialog" aria-modal="true" aria-labelledby="newProjectTypeTitle" style="display:none;position:fixed;inset:0;z-index:1000003;background:rgba(0,0,0,.82);align-items:center;justify-content:center;padding:18px;">
+<div id="newProjectTypeOverlay" role="dialog" aria-modal="true" aria-labelledby="newProjectTypeTitle" style="display:none;position:fixed;inset:0;z-index:2147483647 !important;background:rgba(0,0,0,.88);align-items:center;justify-content:center;padding:18px;">
   <div style="width:min(390px,100%);padding:18px;background:linear-gradient(160deg,#252b35,#15191f);border:1px solid #596575;border-radius:16px;box-shadow:0 22px 70px rgba(0,0,0,.72);color:#fff;">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;">
       <strong id="newProjectTypeTitle" style="font-size:17px;">¿Qué tipo de proyecto?</strong>
@@ -4977,7 +4977,7 @@ box-shadow:0 4px 12px rgba(0,0,0,.35);
       </button>
       <button type="button" onclick="window.startNewProjectType('3d')" style="min-height:105px;border:1px solid #596575;border-radius:12px;background:linear-gradient(145deg,#303b4b,#202630);color:#fff;font-size:18px;font-weight:800;cursor:pointer;">
         <span style="display:block;font-size:28px;margin-bottom:7px;">◇</span>3D
-        <small style="display:block;margin-top:5px;color:#aebbd0;font-size:11px;font-weight:500;">Toaster 1D</small>
+        <small style="display:block;margin-top:5px;color:#aebbd0;font-size:11px;font-weight:500;">Toaster 3D</small>
       </button>
     </div>
   </div>
@@ -19172,8 +19172,17 @@ projectNameInput.addEventListener("keydown",event=>{
 
 // New Project starts clean, while the previous work remains in the named-project list.
 window.createNewProject = function(){
+    // Cierra el splash y su menú para que no queden por encima del selector.
+    const splash = document.getElementById("overlay2");
+    const projectMenu = document.getElementById("projectMenu");
+    if(projectMenu) projectMenu.style.display = "none";
+    if(splash) splash.style.display = "none";
+
     const chooser = document.getElementById("newProjectTypeOverlay");
-    if(chooser) chooser.style.display = "flex";
+    if(chooser){
+        chooser.style.display = "flex";
+        chooser.style.zIndex = "2147483647";
+    }
 };
 
 window.closeNewProjectType = function(){
