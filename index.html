@@ -4832,10 +4832,7 @@ box-shadow:0 4px 12px rgba(0,0,0,.35);
             <option value="webm-vp9">WEBM – VP9</option>
             <option value="webm-vp8">WEBM – VP8</option>
             <option value="mp4">MP4 – H.264</option>
-            <option value="mov" disabled>MOV – requiere conversor</option>
-            <option value="mkv" disabled>MKV – requiere conversor</option>
-            <option value="avi" disabled>AVI – requiere conversor</option>
-            <option value="gif" disabled>GIF – requiere codificador GIF</option>
+            <option value="mov">MOV – QuickTime</option>
         </select>
         <p id="renderFormatSupport" style="margin:0 12px 8px;color:#999;font:11px sans-serif">Detectando formatos compatibles…</p>
         <button id="renderVideoBtn" class="renderAction">
@@ -12925,7 +12922,8 @@ let renderCancelRequested = false;
     const checks = {
         "webm-vp9": ["video/webm;codecs=vp9"],
         "webm-vp8": ["video/webm;codecs=vp8"],
-        "mp4": ["video/mp4;codecs=avc1.42E01E", "video/mp4"]
+        "mp4": ["video/mp4;codecs=avc1.42E01E", "video/mp4"],
+        "mov": ["video/quicktime"]
     };
     let count = 0;
     for (const option of select.options) {
@@ -12937,7 +12935,7 @@ let renderCancelRequested = false;
     }
     const first = Array.from(select.options).find(o => !o.disabled);
     if (first) select.value = first.value;
-    if (status) status.textContent = count ? count + " formato(s) disponibles en este dispositivo. MOV, MKV, AVI y GIF necesitan motores adicionales." : "No se detectó ningún formato de vídeo compatible.";
+    if (status) status.textContent = count ? count + " formato(s) disponibles en este dispositivo. MOV aparece disponible solo si el navegador admite QuickTime de forma nativa." : "No se detectó ningún formato de vídeo compatible.";
 })();
 document.getElementById("cancelRenderBtn").addEventListener("click", () => {
     renderCancelRequested = true;
@@ -12964,16 +12962,17 @@ document.getElementById("renderVideoBtn").onclick = async () => {
     const formatOptions = {
         "webm-vp9": { mime: "video/webm;codecs=vp9", ext: "webm", label: "WEBM VP9" },
         "webm-vp8": { mime: "video/webm;codecs=vp8", ext: "webm", label: "WEBM VP8" },
-        "mp4": { mime: "video/mp4;codecs=avc1.42E01E", ext: "mp4", label: "MP4 H.264" }
+        "mp4": { mime: "video/mp4;codecs=avc1.42E01E", fallback: "video/mp4", ext: "mp4", label: "MP4 H.264" },
+        "mov": { mime: "video/quicktime", ext: "mov", label: "MOV QuickTime" }
     };
     const selectedOutput = formatOptions[selectedFormat];
     if (!selectedOutput) {
         alert("Este formato necesita un codificador/conversor adicional que todavía no está integrado. No se cambiará solamente la extensión del archivo.");
         return;
     }
-    const supportedMime = [selectedOutput.mime,
-        selectedFormat === "mp4" ? "video/mp4" : "video/webm"
-    ].find(type => MediaRecorder.isTypeSupported(type));
+    const supportedMime = [selectedOutput.mime, selectedOutput.fallback,
+        selectedFormat === "webm-vp9" || selectedFormat === "webm-vp8" ? "video/webm" : null
+    ].filter(Boolean).find(type => MediaRecorder.isTypeSupported(type));
     if (!supportedMime) {
         alert("Este dispositivo/navegador no admite " + selectedOutput.label + " mediante MediaRecorder. Elige otro formato compatible.");
         return;
