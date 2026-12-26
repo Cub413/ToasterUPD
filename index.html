@@ -4962,6 +4962,27 @@ box-shadow:0 4px 12px rgba(0,0,0,.35);
     </div>
 </div>
 
+<!-- NEW PROJECT TYPE SELECTOR -->
+<div id="newProjectTypeOverlay" role="dialog" aria-modal="true" aria-labelledby="newProjectTypeTitle" style="display:none;position:fixed;inset:0;z-index:1000003;background:rgba(0,0,0,.82);align-items:center;justify-content:center;padding:18px;">
+  <div style="width:min(390px,100%);padding:18px;background:linear-gradient(160deg,#252b35,#15191f);border:1px solid #596575;border-radius:16px;box-shadow:0 22px 70px rgba(0,0,0,.72);color:#fff;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;">
+      <strong id="newProjectTypeTitle" style="font-size:17px;">¿Qué tipo de proyecto?</strong>
+      <button type="button" onclick="window.closeNewProjectType()" aria-label="Cerrar" style="width:32px;height:32px;border:1px solid #4a5665;border-radius:8px;background:#303946;color:#fff;font-size:18px;">×</button>
+    </div>
+    <p style="margin:0 0 16px;color:#aeb8c5;font-size:12px;">Selecciona el editor con el que quieres comenzar.</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <button type="button" onclick="window.startNewProjectType('2d')" style="min-height:105px;border:1px solid #e58b35;border-radius:12px;background:linear-gradient(145deg,#49301e,#28201a);color:#fff;font-size:18px;font-weight:800;cursor:pointer;">
+        <span style="display:block;font-size:28px;margin-bottom:7px;">▱</span>2D
+        <small style="display:block;margin-top:5px;color:#e9b77e;font-size:11px;font-weight:500;">Toaster 2D</small>
+      </button>
+      <button type="button" onclick="window.startNewProjectType('3d')" style="min-height:105px;border:1px solid #596575;border-radius:12px;background:linear-gradient(145deg,#303b4b,#202630);color:#fff;font-size:18px;font-weight:800;cursor:pointer;">
+        <span style="display:block;font-size:28px;margin-bottom:7px;">◇</span>3D
+        <small style="display:block;margin-top:5px;color:#aebbd0;font-size:11px;font-weight:500;">Toaster 1D</small>
+      </button>
+    </div>
+  </div>
+</div>
+
 <!-- MODEL LIBRARY -->
 <div id="modelLibraryOverlay" role="dialog" aria-modal="true" aria-label="Mis modelos" style="display:none;position:fixed;inset:0;z-index:1000001;background:rgba(0,0,0,.78);align-items:center;justify-content:center;padding:16px">
   <div class="projectManagerWindow">
@@ -19150,12 +19171,31 @@ projectNameInput.addEventListener("keydown",event=>{
 });
 
 // New Project starts clean, while the previous work remains in the named-project list.
-window.createNewProject = async function(){
-    const shouldContinue = await toasterConfirm({title:"Crear proyecto nuevo",message:"Se iniciará una escena vacía. Tu trabajo actual se conservará en el autoguardado y podrás recuperarlo más tarde.",confirmText:"Crear proyecto"});
-    if(!shouldContinue) return;
-    await performAutosave(true);
-    sessionStorage.setItem("toaster1d_skip_autorestore","1");
-    window.location.reload();
+window.createNewProject = function(){
+    const chooser = document.getElementById("newProjectTypeOverlay");
+    if(chooser) chooser.style.display = "flex";
+};
+
+window.closeNewProjectType = function(){
+    const chooser = document.getElementById("newProjectTypeOverlay");
+    if(chooser) chooser.style.display = "none";
+};
+
+window.startNewProjectType = async function(type){
+    window.closeNewProjectType();
+    if(type === "2d"){
+        // Conserva el trabajo 3D actual antes de abrir el editor 2D.
+        try { await performAutosave(true); } catch(error) { console.warn("No se pudo completar el autoguardado antes de abrir Toaster 2D:", error); }
+        window.location.href = new URL("Toaster2d.html", window.location.href).href;
+        return;
+    }
+    if(type === "3d"){
+        const shouldContinue = await toasterConfirm({title:"Crear proyecto 3D nuevo",message:"Se iniciará una escena 3D vacía. Tu trabajo actual se conservará en el autoguardado y podrás recuperarlo más tarde.",confirmText:"Crear proyecto 3D"});
+        if(!shouldContinue) return;
+        await performAutosave(true);
+        sessionStorage.setItem("toaster1d_skip_autorestore","1");
+        window.location.reload();
+    }
 };
 
 // La aplicación siempre inicia en una escena nueva y vacía.
