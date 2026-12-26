@@ -12920,8 +12920,14 @@ document.getElementById("renderVideoBtn").onclick = async () => {
     const end = Number.isFinite(endValue) ? endValue : start;
     if (end < start) { alert("El frame final no puede ser menor que el inicial."); return; }
     if (!renderer || !renderer.domElement) { alert("No se encontró el motor gráfico de la escena."); return; }
-    if (typeof VideoEncoder === "undefined" || typeof VideoFrame === "undefined") {
-        alert("Este navegador no admite WebCodecs. Actualiza Chrome o utiliza un navegador compatible para el renderizado offline.");
+    if (typeof MediaRecorder === "undefined" || !renderer.domElement.captureStream) {
+        alert("Este navegador no ofrece grabación de canvas mediante MediaRecorder.");
+        return;
+    }
+    const mp4Mime = ["video/mp4;codecs=avc1.42E01E", "video/mp4"]
+        .find(type => MediaRecorder.isTypeSupported(type));
+    if (!mp4Mime) {
+        alert("Este navegador no ofrece grabación MP4 mediante MediaRecorder. No se generará un archivo falso renombrando WEBM.");
         return;
     }
 
@@ -12931,8 +12937,9 @@ document.getElementById("renderVideoBtn").onclick = async () => {
     renderCancelRequested = false;
     const cancelButton = document.getElementById("cancelRenderBtn");
     cancelButton.disabled = false; cancelButton.textContent = "Cancelar renderizado";
-    let encoder = null;
-    let mp4Muxer = null;
+    let recorder = null;
+    let renderStream = null;
+    let renderChunks = [];
     let renderError = null;
     renderPercent.textContent = "0%";
     const initialStatus = document.getElementById("renderStatusLabel");
@@ -12944,61 +12951,38 @@ document.getElementById("renderVideoBtn").onclick = async () => {
         const width = renderer.domElement.width;
         const height = renderer.domElement.height;
         if (!width || !height) throw new Error("La resolución del viewport no es válida.");
-        const { Muxer, ArrayBufferTarget } = await getToasterMp4Muxer();
-        mp4Muxer = new Muxer({
-            target: new ArrayBufferTarget(),
-            video: { codec: "avc", width, height, frameRate: renderFps },
-            fastStart: "in-memory"
-        });
-        const config = {
-            codec: "avc1.42001f", width, height,
-            bitrate: Math.max(2500000, Math.min(30000000, width * height * renderFps * 0.12)),
-            framerate: renderFps,
-            latencyMode: "quality",
-            hardwareAcceleration: "prefer-hardware"
-        };
-        let support = await VideoEncoder.isConfigSupported(config);
-        if (!support || !support.supported) {
-            config.codec = "avc1.42E01E";
-            support = await VideoEncoder.isConfigSupported(config);
-        }
-        if (!support || !support.supported) throw new Error("Este dispositivo no admite codificación H.264/MP4 mediante WebCodecs. Prueba Chrome actualizado.");
 
-        encoder = new VideoEncoder({
-            output(chunk, metadata) { mp4Muxer.addVideoChunk(chunk, metadata); },
-            error(error) { renderError = error || new Error("Error al codificar el vídeo H.264."); }
+        // Ruta alternativa: el navegador codifica el canvas directamente como MP4
+        // usando su MediaRecorder nativo. No requiere WebCodecs, FFmpeg ni Workers.
+        renderStream = renderer.domElement.captureStream(0);
+        const videoTrack = renderStream.getVideoTracks()[0];
+        if (!videoTrack) throw new Error("No se pudo capturar el viewport.");
+        recorder = new MediaRecorder(renderStream, {
+            mimeType: mp4Mime,
+            videoBitsPerSecond: Math.max(2500000, Math.min(20000000, width * height * renderFps * 0.10))
         });
-        encoder.configure(support.config || config);
+        renderChunks = [];
+        recorder.ondataavailable = event => {
+            if (event.data && event.data.size) renderChunks.push(event.data);
+        };
+        const recorderStopped = new Promise((resolve, reject) => {
+            recorder.onstop = resolve;
+            recorder.onerror = event => reject(event.error || new Error("Falló la grabación MP4 nativa."));
+        });
+        recorder.start(250);
 
         setHairRenderDensity(100);
         setViewportMode("render");
         waterFrameRenderActive = true;
         const totalFrames = end - start + 1;
-        const frameDurationUs = Math.round(1000000 / renderFps);
-
         for (let frame = start; frame <= end; frame++) {
             if (renderCancelRequested) throw new Error("RENDER_CANCELLED");
-            if (renderError) throw renderError;
             currentFrame = frame;
             updateWaterForFrame(frame, renderFps);
-            // Esta función evalúa la animación en el frame exacto y dibuja la escena.
             updateTimelineFrame();
+            renderer.render(scene, camera);
+            if (typeof videoTrack.requestFrame === "function") videoTrack.requestFrame();
 
-            const timestamp = (frame - start) * frameDurationUs;
-            const videoFrame = new VideoFrame(renderer.domElement, {
-                timestamp,
-                duration: frameDurationUs
-            });
-            encoder.encode(videoFrame, { keyFrame: ((frame - start) % Math.max(1, renderFps * 2) === 0) });
-            videoFrame.close();
-
-            // Evitar llenar la cola del codificador y permitir actualizar la interfaz.
-            if (encoder.encodeQueueSize > 4) {
-                await new Promise(resolve => {
-                    const check = () => (renderCancelRequested || encoder.encodeQueueSize <= 2) ? resolve() : setTimeout(check, 10);
-                    check();
-                });
-            }
             const completed = frame - start + 1;
             const percent = Math.floor(completed / totalFrames * 100);
             renderPercent.textContent = percent + "%";
@@ -13006,21 +12990,15 @@ document.getElementById("renderVideoBtn").onclick = async () => {
             if (statusLabel) statusLabel.textContent = "Fotograma " + completed + " de " + totalFrames;
             renderBar.setAttribute("aria-valuenow", String(percent));
             renderBarFill.style.width = percent + "%";
-            await new Promise(resolve => setTimeout(resolve, 0));
+            await new Promise(resolve => setTimeout(resolve, Math.max(1, 1000 / renderFps)));
         }
-        await encoder.flush();
         if (renderCancelRequested) throw new Error("RENDER_CANCELLED");
+        if (recorder && recorder.state !== "inactive") recorder.stop();
+        await recorderStopped;
         if (renderError) throw renderError;
-        encoder.close(); encoder = null;
 
-        if (renderError) throw renderError;
-        const mp4Status = document.getElementById("renderStatusLabel");
-        if (mp4Status) mp4Status.textContent = "Finalizando archivo MP4";
-        renderPercent.textContent = "Finalizando MP4...";
-        mp4Muxer.finalize();
-        const mp4Buffer = mp4Muxer.target.buffer;
-        if (!mp4Buffer || !mp4Buffer.byteLength) throw new Error("El empaquetador no produjo un MP4 válido.");
-        const mp4Blob = new Blob([mp4Buffer], { type: "video/mp4" });
+        const mp4Blob = new Blob(renderChunks, { type: "video/mp4" });
+        if (!mp4Blob.size) throw new Error("El navegador no produjo datos MP4.");
         if (renderVideoObjectUrl) URL.revokeObjectURL(renderVideoObjectUrl);
         renderVideoObjectUrl = URL.createObjectURL(mp4Blob);
         renderVideoPreview.pause();
@@ -13046,8 +13024,11 @@ document.getElementById("renderVideoBtn").onclick = async () => {
         }
     } finally {
         cancelButton.disabled = false; cancelButton.textContent = "Cancelar renderizado";
-        if (encoder) { try { encoder.close(); } catch (_) {} }
-        mp4Muxer = null;
+        if (recorder && recorder.state !== "inactive") { try { recorder.stop(); } catch (_) {} }
+        if (renderStream) renderStream.getTracks().forEach(track => track.stop());
+        recorder = null;
+        renderStream = null;
+        renderChunks = [];
         waterFrameRenderActive = false;
         setHairRenderDensity(previousHairDensity);
         const densityControl = document.getElementById("hairViewportDensity");
