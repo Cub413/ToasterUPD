@@ -1725,6 +1725,21 @@ button {
 
 #renderBar{width:calc(100% - 30px);margin:18px auto;height:5px;background:#292929;border-radius:999px;overflow:hidden;}
 #renderBarFill{width:0%;height:100%;background:#ff8a00;border-radius:999px;transition:width .12s linear;}
+#projectLoadingOverlay{
+    position:fixed;inset:0;z-index:2147482500;display:none;
+    align-items:center;justify-content:center;padding:20px;box-sizing:border-box;
+    background:rgba(5,7,10,.78);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+}
+.projectLoadingWindow{width:min(390px,100%);}
+.projectLoadingSpinner{
+    width:14px;height:14px;flex:0 0 14px;border:2px solid #454951;
+    border-top-color:#ff941f;border-radius:50%;animation:projectLoadingSpin .8s linear infinite;
+}
+.projectLoadingTrack{height:3px;margin:19px 0 12px;background:#303238;border-radius:99px;overflow:hidden;}
+.projectLoadingTrackFill{height:100%;width:38%;background:#ff941f;border-radius:99px;animation:projectLoadingPulse 1.25s ease-in-out infinite;}
+@keyframes projectLoadingSpin{to{transform:rotate(360deg)}}
+@keyframes projectLoadingPulse{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}
+
 #cancelRenderBtn{display:block;margin:18px auto 4px;padding:9px 22px;border:1px solid #a94b32;border-radius:7px;background:#8e3022;color:#fff;font-weight:600;cursor:pointer;}
 #cancelRenderBtn:active{transform:scale(.97);}
 
@@ -1839,6 +1854,12 @@ button {
     border:0; border-radius:7px; padding:9px 12px; color:#fff;
     background:#4a4a4a; cursor:pointer;
 }
+.downloadNoticeWindow{width:min(360px,100%);padding:22px 20px 18px;background:#15171b;border-color:rgba(255,255,255,.09);border-radius:15px;text-align:left;}
+.downloadNoticeEyebrow{font-size:9px;letter-spacing:2px;color:#858b95;font-weight:700;margin-bottom:12px;}
+.downloadNoticeTitle{font-size:16px;font-weight:650;color:#f4f5f7;margin:0 0 9px;}
+#downloadNoticeText{font-size:12px;line-height:1.6;color:#a6abb4;margin:0 0 18px;}
+#downloadNoticeText strong{color:#e7e9ed;font-weight:650;}
+.downloadNoticeWindow button{width:100%;background:#25282e;border:1px solid rgba(255,255,255,.12);font-size:12px;font-weight:600;}
 #galleryVideoPreview{
     display:none; width:calc(100% - 24px); max-height:34vh;
     margin:12px; background:#000; border-radius:8px;
@@ -4899,6 +4920,27 @@ box-shadow:0 4px 12px rgba(0,0,0,.35);
 
 </div>
 
+<!-- PROJECT OPERATION LOADING -->
+<div id="projectLoadingOverlay" role="status" aria-live="polite" aria-label="Procesando proyecto">
+    <div class="renderProgressWindow projectLoadingWindow">
+        <div class="renderHeader">
+            <div class="renderHeading">
+                <span class="renderEyebrow">TOASTER 1D</span>
+                <strong id="projectLoadingTitle">Procesando proyecto</strong>
+            </div>
+            <span class="renderLiveDot" aria-hidden="true"></span>
+        </div>
+        <div class="renderProgressBody">
+            <div class="renderProgressTop">
+                <span id="projectLoadingStatus">Preparando datos del proyecto</span>
+                <span class="projectLoadingSpinner" aria-hidden="true"></span>
+            </div>
+            <div class="projectLoadingTrack"><div class="projectLoadingTrackFill"></div></div>
+            <p class="renderHint" id="projectLoadingHint">Esto puede tardar unos instantes.</p>
+        </div>
+    </div>
+</div>
+
 <!-- PROJECT MANAGER -->
 <div id="projectManagerOverlay" role="dialog" aria-modal="true" aria-label="Gestor de proyectos">
     <div class="projectManagerWindow">
@@ -4949,7 +4991,9 @@ box-shadow:0 4px 12px rgba(0,0,0,.35);
 <!-- DOWNLOAD NOTICE -->
 <div id="downloadNoticeOverlay" role="dialog" aria-modal="true" aria-labelledby="downloadNoticeText">
     <div class="downloadNoticeWindow">
-        <p id="downloadNoticeText">Descarga completa. Tu vídeo se descarga directamente en formato .webm.</p>
+        <div class="downloadNoticeEyebrow">TOASTER 1D</div>
+        <p class="downloadNoticeTitle">Vídeo guardado</p>
+        <p id="downloadNoticeText">El vídeo se exporta en formato WebM. Si tu dispositivo muestra la extensión <strong>.pdf</strong>, cambia únicamente el nombre de la extensión a <strong>.webm</strong> para identificarlo correctamente. No conviertas ni modifiques el contenido del archivo.</p>
         <button id="closeDownloadNoticeBtn" type="button">OK</button>
     </div>
 </div>
@@ -18824,6 +18868,20 @@ async function refreshModelLibraryList(){
     }catch(e){host.innerHTML='<div class="projectListEmpty">No se pudo cargar la biblioteca.</div>';}
 }
 
+const projectLoadingOverlay = document.getElementById("projectLoadingOverlay");
+function showProjectLoading(title, status, hint="Esto puede tardar unos instantes."){
+    document.getElementById("projectLoadingTitle").textContent = title;
+    document.getElementById("projectLoadingStatus").textContent = status;
+    document.getElementById("projectLoadingHint").textContent = hint;
+    projectLoadingOverlay.style.display = "flex";
+}
+function hideProjectLoading(){
+    projectLoadingOverlay.style.display = "none";
+}
+function nextPaint(){
+    return new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 30)));
+}
+
 const projectManagerOverlay = document.getElementById("projectManagerOverlay");
 const projectManagerTitle = document.getElementById("projectManagerTitle");
 const projectSaveSection = document.getElementById("projectSaveSection");
@@ -18995,6 +19053,8 @@ async function updateProjectList(){
             openBtn.type = "button";
             openBtn.textContent = "Abrir";
             openBtn.addEventListener("click",async()=>{
+                showProjectLoading("Abriendo proyecto","Cargando escena y recursos","No cierres la aplicación mientras se abre el proyecto.");
+                await nextPaint();
                 try{
                     const latest = await getProjectRecord(project.id);
                     await loadProjectRecord(latest);
@@ -19002,6 +19062,8 @@ async function updateProjectList(){
                     updateAutosaveLabel("Proyecto abierto · autoguardado activo");
                 }catch(error){
                     projectManagerStatus.textContent = "No se pudo abrir: " + error.message;
+                }finally{
+                    hideProjectLoading();
                 }
             });
             const deleteBtn = document.createElement("button");
@@ -19071,12 +19133,16 @@ importModelFileInput?.addEventListener("change",async()=>{
 modelLibraryOverlay?.addEventListener("click",event=>{if(event.target===modelLibraryOverlay)closeModelLibrary();});
 
 document.getElementById("saveNamedProjectBtn").addEventListener("click",async()=>{
+    showProjectLoading("Guardando proyecto","Preparando y guardando datos","No cierres la aplicación hasta que finalice el guardado.");
+    await nextPaint();
     try{
         const saved = await saveNamedProject(projectNameInput.value);
         projectManagerStatus.textContent = "Proyecto «"+saved.name+"» guardado correctamente.";
         updateAutosaveLabel("Guardado · " + new Date().toLocaleTimeString());
     }catch(error){
         projectManagerStatus.textContent = error.message || "No se pudo guardar el proyecto.";
+    }finally{
+        hideProjectLoading();
     }
 });
 projectNameInput.addEventListener("keydown",event=>{
