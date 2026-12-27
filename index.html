@@ -3993,7 +3993,7 @@ input, textarea, button, select{
 @media(max-width:650px){#hairLabPanel{padding:6px}#hairLabPanel .hairWorkspace{grid-template-columns: minmax(120px,34%) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,38%);gap:6px}#hairLabPanel .hairLeft{grid-column:1;grid-row:1}#hairLabPanel .hairCenter{grid-column:2;grid-row:1 / span 2}#hairLabPanel .hairRight{grid-column:1;grid-row:2}#hairLabPanel .hairHeader{height:38px}#hairLabPanel .hairWorkspace{height:calc(100% - 42px);padding-top:6px}}
 </style>
 
-</head>
+<style>#toasterModelWorkspace{position:fixed;inset:0;z-index:99990;background:#17191d;display:none}#toasterModelWorkspace iframe{width:100%;height:100%;border:0;display:block}</style></head>
 
 <body>
 <div id="paintStudio">
@@ -4134,6 +4134,22 @@ input, textarea, button, select{
     
     <span id="gridModeText">Grid: 20x20</span>
     
+</div>
+
+<div style="margin-top:8px;padding:10px;background:#1b1b1b;border:1px solid #333;border-radius:8px;">
+  <div style="font-size:12px;color:#eee;margin-bottom:8px;"><i class="fa-solid fa-gauge-high"></i> Rendimiento de escena</div>
+  <select id="scenePerformanceMode" style="width:100%;background:#303030;color:white;border:1px solid #484848;border-radius:6px;padding:8px;font-size:11px;">
+    <option value="performance">Alto rendimiento</option>
+    <option value="normal" selected>Rendimiento normal</option>
+  </select>
+  <div id="scenePerformanceDescription" style="font-size:10px;color:#999;line-height:1.45;margin-top:7px;">Alto rendimiento genera LOD lentamente, reduce texturas y mantiene el objeto seleccionado en calidad completa.</div>
+  <div id="scenePerformanceStats" style="font-size:10px;color:#8fc7ff;margin-top:7px;">Preparando estadísticas…</div>
+  <div style="border-top:1px solid #383838;margin-top:9px;padding-top:9px;">
+    <div style="font-size:11px;color:#eee;margin-bottom:6px;">Optimización progresiva</div>
+    <div id="sceneOptimizationStatus" style="font-size:10px;color:#aaa;line-height:1.4;margin-top:7px;">Alto rendimiento: LOD y texturas se preparan gradualmente en segundo plano.</div>
+    <button id="optimizeSceneGeometry" type="button" style="width:100%;margin-top:7px;padding:8px;background:#28513e;color:#effff5;border:1px solid #39785a;border-radius:6px;font-size:11px;">Iniciar optimización</button>
+    <button id="restoreSceneGeometry" type="button" style="width:100%;margin-top:6px;padding:8px;background:#383838;color:#eee;border:1px solid #555;border-radius:6px;font-size:11px;">Volver a rendimiento normal</button>
+  </div>
 </div>
 
         <!-- aquí añadirás cosas -->
@@ -5225,7 +5241,7 @@ Scale -
 
 
 </div>
-    <div id="selectionBox"></div>
+    <div id="toasterModelWorkspace" style="display:none"><iframe id="toasterModelFrame" title="Toaster Modeler"></iframe></div><div id="selectionBox"></div>
 <div id="customKeyboard" class="hidden">
 
     <div class="keys">
@@ -6184,6 +6200,8 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { Water } from "three/addons/objects/Water.js";
+import { SimplifyModifier } from "three/addons/modifiers/SimplifyModifier.js";
+import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 
 /* SCENE */
 const scene = new THREE.Scene();
@@ -6199,6 +6217,316 @@ renderer.setSize(innerWidth,innerHeight);
 document.body.appendChild(renderer.domElement);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+// Rendimiento de escena: dos perfiles claros.
+// Alto rendimiento crea LOD por etapas, conserva originales y reduce texturas
+// en copias de materiales para no alterar los recursos fuente.
+const SCENE_PERFORMANCE_KEY = "toaster1d_scene_performance_v2";
+const SCENE_PERFORMANCE = {
+  performance: { pixelRatio: 0.55, shadows: false, description: "Alto rendimiento: LOD progresivo, texturas reducidas y menor resolución del viewport." },
+  normal: { pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5), shadows: true, description: "Rendimiento normal: modelos y texturas con calidad original." }
+};
+let scenePerformanceMode = "normal";
+try {
+  const savedMode = localStorage.getItem(SCENE_PERFORMANCE_KEY);
+  if (savedMode && SCENE_PERFORMANCE[savedMode]) scenePerformanceMode = savedMode;
+} catch (_) {}
+
+const sceneLODStates = new WeakMap();
+const sceneLODTracked = new Set();
+let sceneLODLastUpdate = 0;
+let sceneLODEnabled = false;
+let sceneLODGenerating = false;
+let sceneLODCancelToken = 0;
+const _lodCameraPosition = new THREE.Vector3();
+const _lodMeshPosition = new THREE.Vector3();
+const _lodMeshScale = new THREE.Vector3();
+const TEXTURE_KEYS = ["map","normalMap","roughnessMap","metalnessMap","aoMap","emissiveMap","alphaMap","bumpMap","displacementMap","lightMap","specularMap"];
+
+function isLODEligible(mesh) {
+  return !!(mesh && mesh.isMesh && mesh.geometry?.isBufferGeometry &&
+    !mesh.isSkinnedMesh && !mesh.morphTargetInfluences &&
+    !mesh.userData?.isBoneHelper && !mesh.userData?.editorUI &&
+    !mesh.userData?.editorOnly && !mesh.userData?.isMotionLimitVisual &&
+    !(mesh.geometry?.groups?.length > 1) && !mesh.userData?.toasterLODExcluded);
+}
+function getLODMeshes(root = scene) {
+  const list = [];
+  root.traverse(node => { if (isLODEligible(node)) list.push(node); });
+  return list;
+}
+function isPartOfSelectedObject(mesh, selectedObject) {
+  if (!mesh || !selectedObject) return false;
+  let node = mesh;
+  while (node) { if (node === selectedObject) return true; node = node.parent; }
+  node = selectedObject;
+  while (node) { if (node === mesh) return true; node = node.parent; }
+  return false;
+}
+function setOptimizationStatus(message) {
+  const el = document.getElementById('sceneOptimizationStatus');
+  if (el) el.textContent = message;
+}
+function yieldOptimizationFrame() {
+  return new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+}
+function disposeLODLevels(state) {
+  if (!state) return;
+  for (const g of state.levels || []) if (g && g !== state.original) g.dispose();
+}
+function restoreLODMesh(mesh) {
+  const state = sceneLODStates.get(mesh);
+  if (!state) return;
+  mesh.geometry = state.original;
+  if (state.originalMaterial) mesh.material = state.originalMaterial;
+  state.current = state.original;
+}
+function restoreAllLODMeshes() {
+  sceneLODTracked.forEach(mesh => { if (mesh?.parent) restoreLODMesh(mesh); });
+}
+function getAttrComponent(attr, index, component) {
+  if (attr.isInterleavedBufferAttribute) return attr.getComponent(index, component);
+  return attr.array[index * attr.itemSize + component];
+}
+// Decimación por muestreo uniforme de triángulos. Se construye en bloques pequeños
+// y cede el hilo entre bloques; los LOD lejanos conservan solo una fracción de caras.
+async function makeProgressiveLOD(source, keepRatio, token) {
+  if (!source?.attributes?.position) return null;
+  const pos = source.attributes.position;
+  const total = source.index ? source.index.count / 3 : pos.count / 3;
+  if (total < 120) return null;
+  const target = Math.max(40, Math.floor(total * keepRatio));
+  if (target >= total) return source.clone();
+  const attrs = Object.entries(source.attributes).filter(([,a]) => !a.isInterleavedBufferAttribute);
+  if (!attrs.some(([name]) => name === "position")) return null;
+  const arrays = new Map();
+  for (const [name, attr] of attrs) arrays.set(name, new attr.array.constructor(target * 3 * attr.itemSize));
+  const indexArray = source.index;
+  let outVertex = 0;
+  const batch = 1800;
+  for (let base = 0; base < target; base += batch) {
+    if (token !== sceneLODCancelToken) return null;
+    const end = Math.min(target, base + batch);
+    for (let t = base; t < end; t++) {
+      const tri = Math.min(total - 1, Math.floor((t + 0.5) * total / target));
+      for (let corner = 0; corner < 3; corner++) {
+        const sourceIndex = indexArray ? indexArray.getX(tri * 3 + corner) : tri * 3 + corner;
+        for (const [name, attr] of attrs) {
+          const dest = arrays.get(name), offset = outVertex * attr.itemSize;
+          for (let c = 0; c < attr.itemSize; c++) dest[offset + c] = getAttrComponent(attr, sourceIndex, c);
+        }
+        outVertex++;
+      }
+    }
+    await yieldOptimizationFrame();
+  }
+  if (token !== sceneLODCancelToken) return null;
+  const geometry = new THREE.BufferGeometry();
+  for (const [name, attr] of attrs) {
+    const A = new attr.array.constructor(arrays.get(name));
+    geometry.setAttribute(name, new THREE.BufferAttribute(A, attr.itemSize, attr.normalized));
+  }
+  geometry.computeBoundingBox(); geometry.computeBoundingSphere();
+  return geometry;
+}
+async function makeReducedTexture(texture, maxSide) {
+  if (!texture?.isTexture || !texture.image) return texture;
+  const image = texture.image;
+  const w = image.videoWidth || image.naturalWidth || image.width;
+  const h = image.videoHeight || image.naturalHeight || image.height;
+  if (!w || !h || Math.max(w,h) <= maxSide) return texture;
+  const scale = maxSide / Math.max(w,h), canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(w * scale));
+  canvas.height = Math.max(1, Math.round(h * scale));
+  const ctx = canvas.getContext("2d", {alpha:true});
+  if (!ctx) return texture;
+  try { ctx.drawImage(image, 0, 0, canvas.width, canvas.height); }
+  catch (_) { return texture; }
+  const reduced = texture.clone();
+  reduced.image = canvas;
+  reduced.mipmaps = [];
+  reduced.generateMipmaps = true;
+  reduced.minFilter = THREE.LinearMipmapLinearFilter;
+  reduced.magFilter = THREE.LinearFilter;
+  reduced.needsUpdate = true;
+  return reduced;
+}
+async function buildTextureVariants(material, token) {
+  const mats = Array.isArray(material) ? material : [material];
+  const optimized = [];
+  for (const original of mats) {
+    if (!original?.clone) { optimized.push(original); continue; }
+    const copy = original.clone();
+    copy.userData = {...(copy.userData || {}), toasterOriginalMaterial: original};
+    for (const key of TEXTURE_KEYS) {
+      const tex = original[key];
+      if (!tex?.isTexture) continue;
+      const mid = await makeReducedTexture(tex, 128);
+      const far = await makeReducedTexture(tex, 32);
+      copy[key] = mid === tex ? tex : mid;
+      copy.userData.toasterTextureLevels ||= {};
+      copy.userData.toasterTextureLevels[key] = { original: tex, mid, far };
+      await yieldOptimizationFrame();
+      if (token !== sceneLODCancelToken) return null;
+    }
+    optimized.push(copy);
+  }
+  return Array.isArray(material) ? optimized : optimized[0];
+}
+async function buildLODForMesh(mesh, token) {
+  if (!isLODEligible(mesh) || token !== sceneLODCancelToken) return false;
+  let state = sceneLODStates.get(mesh);
+  if (state && mesh.geometry !== state.current && mesh.geometry !== state.original) {
+    disposeLODLevels(state); state = null;
+  }
+  if (!state) {
+    state = {original:mesh.geometry, current:mesh.geometry, originalMaterial:mesh.material, levels:[mesh.geometry], optimizedMaterial:null};
+    sceneLODStates.set(mesh,state); sceneLODTracked.add(mesh);
+  }
+  const original = state.original;
+  const mid = await makeProgressiveLOD(original, 0.32, token);
+  if (token !== sceneLODCancelToken) { mid?.dispose?.(); return false; }
+  const far = await makeProgressiveLOD(original, 0.09, token);
+  if (token !== sceneLODCancelToken) { mid?.dispose?.(); far?.dispose?.(); return false; }
+  if (mid && far) state.levels = [original, mid, far];
+  else if (mid) state.levels = [original, mid];
+  else state.levels = [original];
+  state.optimizedMaterial = await buildTextureVariants(state.originalMaterial, token);
+  if (token !== sceneLODCancelToken) return false;
+  mesh.userData = mesh.userData || {};
+  mesh.userData.toasterLOD = {enabled:state.levels.length > 1, levels:state.levels.length-1, progressive:true};
+  return state.levels.length > 1;
+}
+async function generateSceneLOD() {
+  if (sceneLODGenerating) return;
+  sceneLODGenerating = true; sceneLODEnabled = true;
+  const token = ++sceneLODCancelToken;
+  const meshes = getLODMeshes();
+  let built = 0, skipped = 0;
+  setOptimizationStatus(`Preparando optimización progresiva: ${meshes.length} mallas. Puedes seguir trabajando…`);
+  for (let i=0; i<meshes.length; i++) {
+    if (token !== sceneLODCancelToken) break;
+    const mesh = meshes[i];
+    try { if (await buildLODForMesh(mesh, token)) built++; else skipped++; }
+    catch (err) { console.warn("LOD omitido:", err); skipped++; }
+    setOptimizationStatus(`Alto rendimiento: ${i+1}/${meshes.length} objetos procesados · ${built} optimizados. La selección conserva calidad completa.`);
+    // Un objeto por ciclo: evita bloquear el viewport con una ráfaga de simplificación.
+    await yieldOptimizationFrame();
+  }
+  if (token === sceneLODCancelToken) setOptimizationStatus(`Optimización lista: ${built} objetos con LOD y texturas reducidas · ${skipped} omitidos o no compatibles.`);
+  sceneLODGenerating = false;
+}
+function updateSceneLOD(force = false) {
+  if (!sceneLODEnabled || sceneLODGenerating || scenePerformanceMode !== "performance") return;
+  const now = performance.now();
+  if (!force && now - sceneLODLastUpdate < 220) return;
+  sceneLODLastUpdate = now;
+  camera.updateMatrixWorld();
+  const camPos = camera.getWorldPosition(_lodCameraPosition);
+  const selectedObject = typeof getSelectedObject === "function" ? getSelectedObject() : selected;
+  sceneLODTracked.forEach(mesh => {
+    if (!mesh?.parent) { sceneLODTracked.delete(mesh); return; }
+    const state = sceneLODStates.get(mesh); if (!state) return;
+    if (isPartOfSelectedObject(mesh, selectedObject || selected)) {
+      if (mesh.geometry !== state.original) mesh.geometry = state.original;
+      if (state.originalMaterial && mesh.material !== state.originalMaterial) mesh.material = state.originalMaterial;
+      state.current = state.original; return;
+    }
+    mesh.getWorldPosition(_lodMeshPosition);
+    const distance = camPos.distanceTo(_lodMeshPosition);
+    const sphere = state.original.boundingSphere || (state.original.computeBoundingSphere(), state.original.boundingSphere);
+    const scale = mesh.getWorldScale(_lodMeshScale).length() / Math.sqrt(3);
+    const radius = Math.max(0.1,(sphere?.radius || 1)*scale);
+    let level = 0;
+    if (state.levels.length > 1 && distance > radius*7) level = 1;
+    if (state.levels.length > 2 && distance > radius*15) level = 2;
+    const next = state.levels[level] || state.original;
+    if (mesh.geometry !== next) { mesh.geometry = next; state.current = next; }
+    if (state.optimizedMaterial && mesh.material !== state.optimizedMaterial) mesh.material = state.optimizedMaterial;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (let mi=0; mi<mats.length; mi++) {
+      const optimized = Array.isArray(state.optimizedMaterial) ? state.optimizedMaterial[mi] : state.optimizedMaterial;
+      if (!optimized) continue;
+      const levels = optimized.userData?.toasterTextureLevels || {};
+      for (const key of TEXTURE_KEYS) {
+        const entry = levels[key]; if (!entry) continue;
+        const wanted = level >= 2 ? entry.far : entry.mid;
+        if (mats[mi][key] !== wanted) mats[mi][key] = wanted;
+      }
+    }
+  });
+}
+function scheduleLODRebuildIfMarked(root = scene) {
+  if (scenePerformanceMode !== "performance") return;
+  // Deja que termine la reconstrucción del proyecto/importación antes de
+  // recorrer sus mallas y empieza el trabajo progresivo en el siguiente frame.
+  sceneLODEnabled = true;
+  setTimeout(() => {
+    if (scenePerformanceMode === "performance") generateSceneLOD();
+  }, 250);
+}
+function optimizeSceneGeometry() { generateSceneLOD(); }
+function restoreSceneOptimization() {
+  sceneLODCancelToken++;
+  sceneLODGenerating = false; sceneLODEnabled = false;
+  restoreAllLODMeshes();
+  sceneLODTracked.forEach(mesh => {
+    const state = sceneLODStates.get(mesh);
+    if (state) {
+      disposeLODLevels(state);
+      const mats = Array.isArray(state.optimizedMaterial) ? state.optimizedMaterial : [state.optimizedMaterial];
+      mats.forEach(m => { if (m && m !== state.originalMaterial) { for (const key of TEXTURE_KEYS) { const t=m[key]; const entry=m.userData?.toasterTextureLevels?.[key]; if (t && entry && t!==entry.original) t.dispose?.(); } m.dispose?.(); } });
+      if (mesh.userData) delete mesh.userData.toasterLOD;
+      state.levels = [state.original];
+      state.current = state.original;
+      state.optimizedMaterial = null;
+    }
+  });
+  sceneLODTracked.clear();
+  setOptimizationStatus("Rendimiento normal: modelos y texturas originales restaurados.");
+}
+function restoreLODForSerialization(root) {
+  const changed = [];
+  root.traverse(node => {
+    const state = sceneLODStates.get(node);
+    if (state && (node.geometry !== state.original || node.material !== state.originalMaterial)) {
+      changed.push([node,node.geometry,node.material,state.current]);
+      node.geometry = state.original; node.material = state.originalMaterial;
+    }
+  });
+  return () => changed.forEach(([node,geometry,material]) => {
+    node.geometry=geometry; node.material=material;
+    const state=sceneLODStates.get(node); if(state) state.current=geometry;
+  });
+}
+function applyScenePerformance(mode, persist = true) {
+  if (!SCENE_PERFORMANCE[mode]) mode = "normal";
+  if (mode === "normal") restoreSceneOptimization();
+  scenePerformanceMode = mode;
+  const profile = SCENE_PERFORMANCE[mode];
+  renderer.setPixelRatio(profile.pixelRatio);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = (viewportMode === "render") ? true : profile.shadows;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.needsUpdate = true;
+  const select = document.getElementById("scenePerformanceMode");
+  const description = document.getElementById("scenePerformanceDescription");
+  if (select) select.value = mode;
+  if (description) description.textContent = profile.description;
+  if (mode === "performance") {
+    sceneLODEnabled = true;
+    generateSceneLOD();
+  }
+  if (persist) { try { localStorage.setItem(SCENE_PERFORMANCE_KEY, mode); } catch (_) {} }
+}
+document.getElementById("scenePerformanceMode")?.addEventListener("change", e => applyScenePerformance(e.target.value));
+document.getElementById("generateSceneLOD")?.addEventListener("click", () => {
+  if (scenePerformanceMode !== "performance") applyScenePerformance("performance");
+  else generateSceneLOD();
+});
+document.getElementById("optimizeSceneGeometry")?.addEventListener("click", () => applyScenePerformance("performance"));
+document.getElementById("restoreSceneGeometry")?.addEventListener("click", () => applyScenePerformance("normal"));
+
 /* GIZMO */
 
 const gizmoCanvas = document.getElementById("axisGizmo");
@@ -6470,6 +6798,13 @@ let boneDisplayScale = 0.02;
 let workspaceMode = "object";
 let currentPreviewPreset = null;
 let viewportMode = "solid";
+
+// Activar perfil guardado y conectar el selector de Settings.
+applyScenePerformance(scenePerformanceMode, false);
+document.getElementById("scenePerformanceMode")?.addEventListener("change", e => {
+  applyScenePerformance(e.target.value);
+});
+
 let selectedMaterialTarget = null;
 let currentTexture = null;
 let currentView = "perspective";
@@ -7582,6 +7917,8 @@ gltfLoader.load(
 );
 /* SELECT */
 function select(obj) {
+    // Antes de editar un objeto, devolverle su geometría fuente completa.
+    if (obj?.isMesh) restoreLODMesh(obj);
     selected = obj;
 
 transform.attach(selected);
@@ -10865,7 +11202,7 @@ function reapplyNodeSystem(){
 
 function setViewportMode(mode) {
     viewportMode = mode;
-    renderer.shadowMap.enabled = mode === "render";
+    renderer.shadowMap.enabled = mode === "render" ? true : SCENE_PERFORMANCE[scenePerformanceMode].shadows;
     const isRender = mode === "render";
     const isSolid = mode === "solid";
     const isWire = mode === "wireframe";
@@ -11148,14 +11485,10 @@ window.setWorkspace = function(mode){
     }
 
     if(mode === "edit"){
-
-        editPanel.style.display = "flex";
-
-timeline.style.display = "none";
-
-        document
-        .querySelectorAll(".workspaceBtn")[2]
-        .classList.add("activeWorkspace");
+        editPanel.style.display = "none";
+        timeline.style.display = "none";
+        document.querySelectorAll(".workspaceBtn")[2].classList.add("activeWorkspace");
+        if (window.toasterOpenModeler) window.toasterOpenModeler();
     }
     if(mode === "hair"){
         const hairBtn = document.getElementById("hairWorkspaceBtn");
@@ -17433,8 +17766,24 @@ function logOrientation413(msg) {
         );
     }
 }
+// Estadísticas ligeras: se actualizan una vez por segundo, no en cada fotograma.
+setInterval(() => {
+  const el = document.getElementById("scenePerformanceStats");
+  if (!el || !renderer.info) return;
+  const info = renderer.info;
+  const lodCount = sceneLODTracked.size;
+  const activeLevels = [...sceneLODTracked].filter(mesh => {
+    const state = sceneLODStates.get(mesh);
+    return state && state.current !== state.original;
+  }).length;
+  el.textContent = `Objetos: ${objects.length} · Triángulos: ${Number(info.render.triangles || 0).toLocaleString("es-ES")} · Dibujos: ${info.render.calls || 0} · LOD: ${activeLevels}/${lodCount}`;
+}, 1000);
+
 /* LOOP */
 function animate(){
+    requestAnimationFrame(animate);
+    if (document.hidden) return;
+    updateSceneLOD();
     spawn.lookAt(camera.position);
     spawn.material.depthTest = false;
     gizmoGroup.traverse((child)=>{
@@ -17633,7 +17982,6 @@ gizmoRenderer.render(gizmoScene,gizmoCamera);
 }
 updateBillboards();
     updateCustomIK();
-    requestAnimationFrame(animate);
 
 frames++;
     updateSpritesToCamera(sprites, camera);
@@ -17887,6 +18235,7 @@ function cleanProjectUserData(value,seen=new WeakSet()){
 }
 
 function serializeProjectRoot(root){
+    const restoreLODGeometry = restoreLODForSerialization(root);
     const originals = [];
     const liveMaterials = [];
     const removedRigVisuals = [];
@@ -17951,6 +18300,7 @@ function serializeProjectRoot(root){
         });
         originals.forEach(([node,data])=>{ node.userData = data; });
         liveMaterials.forEach(([node,material])=>{ node.material = material; });
+        restoreLODGeometry();
     }
 }
 
@@ -18477,6 +18827,7 @@ async function loadProjectRecord(record){
     if(typeof refreshOutliner === "function") refreshOutliner();
     if(record.selectedId && uuidMap.has(record.selectedId)) select(uuidMap.get(record.selectedId));
     else if(typeof updateTexturePanelVisibility === "function") updateTexturePanelVisibility(null);
+    scheduleLODRebuildIfMarked(scene);
     scheduleProjectAutosave();
 }
 
@@ -18659,6 +19010,7 @@ async function loadModelFromLibrary(id){
     }
     refreshOutliner();
     setViewportMode(viewportMode||"texture");
+    scheduleLODRebuildIfMarked(root);
     scheduleProjectAutosave();
     return root;
 }
@@ -19750,6 +20102,7 @@ const _systemRender=renderer.render.bind(renderer);
 // No recorre ni modifica la visibilidad de sus hijos, nietos, padres o hermanos.
 renderer.render=function(sceneArg,cameraArg){
  const hidden=[];
+ const lodRestore = (viewportMode === "render" || window.__toasterFinalCapture === true || window.__isFinalRender === true) ? restoreLODForSerialization(sceneArg || scene) : null;
  const finalRender=(viewportMode==="render" || window.__toasterFinalCapture===true || window.__isFinalRender===true);
  if(finalRender && sceneArg && typeof sceneArg.traverse==="function"){
   sceneArg.traverse(node=>{
@@ -19764,6 +20117,7 @@ renderer.render=function(sceneArg,cameraArg){
   for(let i=hidden.length-1;i>=0;i--){
    hidden[i][0].visible=hidden[i][1];
   }
+  if(lodRestore) lodRestore();
  }
 };
 // IK CCD configurable por selección de huesos. Los datos se guardan en userData del hueso raíz.
@@ -19918,7 +20272,44 @@ window.restorePaintStudioTextures=function(root){
  const head=document.getElementById('paintStudioDrag');let drag=null;head.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;const r=panel.getBoundingClientRect();drag={x:e.clientX,y:e.clientY,l:r.left,t:r.top};head.setPointerCapture(e.pointerId);});head.addEventListener('pointermove',e=>{if(!drag)return;panel.style.transform='none';panel.style.left=Math.max(0,Math.min(innerWidth-panel.offsetWidth,drag.l+e.clientX-drag.x))+'px';panel.style.top=Math.max(0,Math.min(innerHeight-45,drag.t+e.clientY-drag.y))+'px';});const end=()=>drag=null;head.addEventListener('pointerup',end);head.addEventListener('pointercancel',end);
 })();
 // updateCustomIK() se ejecuta desde animate(), antes de cada render.
+
+(function(){
+ const panel=document.getElementById('toasterModelWorkspace'),frame=document.getElementById('toasterModelFrame');
+ const modelerHTML="<!doctype html>\n<html lang=\"es\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no\">\n<title>Toaster Modeler</title>\n<style>\n:root{--bg:#17191d;--panel:#22252b;--panel2:#2d323b;--line:#3b424d;--txt:#eef1f6;--muted:#9ca6b4;--orange:#ff8b35;--blue:#69b7ff}\n*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);font:13px system-ui,Arial}\nbutton,input,select{font:inherit;color:inherit}button{border:1px solid var(--line);background:var(--panel2);border-radius:6px;padding:9px;cursor:pointer}button:active{filter:brightness(1.2)}button.active{background:#63391f;border-color:var(--orange);color:white}button:disabled{opacity:.35;cursor:default}\n#app{height:100%;display:grid;grid-template-rows:48px 1fr 30px}header{display:flex;align-items:center;gap:8px;padding:6px 12px;background:#202329;border-bottom:1px solid var(--line)}\n.brand{font-weight:850;letter-spacing:.5px;margin-right:12px}.brand span{color:var(--orange)}header .spacer{flex:1}\n#layout{min-height:0;display:grid;grid-template-columns:76px 1fr 230px}\n#left{background:#202329;border-right:1px solid var(--line);padding:9px 6px;display:flex;flex-direction:column;gap:8px}\n.mode{min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:5px 2px;font-size:11px}\n.mode .ico{font-size:20px;line-height:1}\n#right{background:var(--panel);border-left:1px solid var(--line);padding:12px;overflow:auto}\n#right h3{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin:3px 0 12px}\n#right h4{font-size:12px;margin:14px 0 7px}\n#right .toolgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}\n#right button{min-height:36px;text-align:left}\n#right .wide{width:100%;text-align:center;margin-top:7px}\n#right p{font-size:11px;line-height:1.5;color:var(--muted)}\nlabel{display:block;color:var(--muted);font-size:11px;margin:9px 0 4px}input,select{width:100%;padding:8px;background:#17191d;border:1px solid var(--line);border-radius:5px}\n#viewport{min-width:0;min-height:0;position:relative;background:#30343b;touch-action:none}canvas{width:100%;height:100%;display:block}\n#hint{position:absolute;left:12px;top:12px;padding:7px 10px;border-radius:6px;background:#17191dcc;color:#d1d6df;font-size:11px;pointer-events:none}\n#selection{position:absolute;bottom:12px;left:12px;padding:7px 10px;border-radius:6px;background:#17191dcc;color:#d1d6df;font-size:11px;pointer-events:none}\n#status{display:flex;align-items:center;gap:14px;padding:0 12px;background:#202329;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}\n#status b{color:var(--orange)}.section{border-bottom:1px solid var(--line);padding-bottom:13px;margin-bottom:13px}\n@media(max-width:700px){\n #app{grid-template-rows:44px 1fr 28px}header{padding:5px 7px;gap:5px}header .brand{font-size:12px;margin-right:auto}header button{font-size:11px;padding:7px}\n #layout{grid-template-columns:58px 1fr 170px}.mode{font-size:10px;min-height:58px}.mode .ico{font-size:18px}\n #right{padding:8px}#right button{font-size:11px;padding:7px}#hint{max-width:75%;font-size:10px}\n}\n@media(max-width:480px){#layout{grid-template-columns:55px 1fr 150px}.brand{display:none}#right .toolgrid{grid-template-columns:1fr}}\n</style>\n<script type=\"importmap\">\n{\"imports\":{\"three\":\"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js\",\"three/addons/\":\"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/\"}}\n<\/script>\n</head>\n<body>\n<div id=\"app\">\n<header>\n <div class=\"brand\">TOASTER <span>MODELER</span></div>\n <button id=\"newCube\">\uff0b Cubo</button><button id=\"newSphere\">\uff0b Esfera</button><button id=\"newCylinder\">\uff0b Cilindro</button>\n <button id=\"applyToaster\" style=\"background:#754321;border-color:#ff8b35\">Aplicar cambios</button><button id=\"backToaster\">Volver</button><span class=\"spacer\"></span><button id=\"undo\" title=\"Deshacer\">\u21b6</button><button id=\"redo\" title=\"Rehacer\">\u21b7</button>\n</header>\n<div id=\"layout\">\n <nav id=\"left\">\n  <button class=\"mode active\" data-mode=\"object\"><span class=\"ico\">\u25c8</span>Normal</button>\n  <button class=\"mode\" data-mode=\"face\"><span class=\"ico\">\u25b0</span>Caras</button>\n  <button class=\"mode\" data-mode=\"vertex\"><span class=\"ico\">\u2022</span>V\u00e9rtices</button>\n  <button class=\"mode\" data-mode=\"edge\"><span class=\"ico\">\uff0f</span>Aristas</button>\n </nav>\n <main id=\"viewport\">\n  <canvas id=\"view\"></canvas>\n  <svg id=\"knifeOverlay\" style=\"position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none;overflow:visible\"><line id=\"knifeStroke\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"0\" stroke=\"#ff8b35\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-dasharray=\"7 5\"/></svg>\n  <div id=\"hint\">Arrastra para orbitar \u00b7 Pellizca para zoom \u00b7 Selecciona componentes directamente</div>\n  <div id=\"selection\">Modo Normal \u00b7 Sin selecci\u00f3n</div>\n </main>\n <aside id=\"right\"><div id=\"tools\"></div></aside>\n</div>\n<footer id=\"status\"><span><b>\u25cf</b> Listo</span><span id=\"modeLabel\">Modo: Normal</span><span id=\"objectCount\">Objetos: 1</span><span style=\"margin-left:auto\">Toaster Modeler</span></footer>\n</div>\n<script type=\"module\">\nimport * as THREE from 'three';\nimport {OrbitControls} from 'three/addons/controls/OrbitControls.js';\nimport {TransformControls} from 'three/addons/controls/TransformControls.js';\n\nconst canvas=document.querySelector('#view'),renderer=new THREE.WebGLRenderer({canvas,antialias:true});\nrenderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);\nrenderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;\nconst scene=new THREE.Scene();scene.background=new THREE.Color('#30343b');\nconst camera=new THREE.PerspectiveCamera(50,1,.1,500);camera.position.set(6,5,8);\nconst orbit=new OrbitControls(camera,renderer.domElement);orbit.enableDamping=true;orbit.target.set(0,1,0);\nscene.add(new THREE.HemisphereLight(0xffffff,0x65616b,2));\nconst sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(5,9,6);sun.castShadow=true;scene.add(sun);\nscene.add(new THREE.GridHelper(30,30,0x747b86,0x4b515a));\nconst gizmo=new TransformControls(camera,renderer.domElement);scene.add(gizmo);\ngizmo.addEventListener('dragging-changed',e=>orbit.enabled=!e.value);\nlet objects=[],activeObject=null,mode='object',selectedComponent=null,componentData=null,componentOverlay=[],pivot=null,lastPivotMatrix=null;\nlet undoStack=[],redoStack=[],isApplying=false;\nconst ray=new THREE.Raycaster(),pointer=new THREE.Vector2();\nconst tools=document.querySelector('#tools');\nconst knifeOverlay=document.querySelector('#knifeOverlay'),knifeStroke=document.querySelector('#knifeStroke');\nlet knifeMode=false,knifeStart=null,knifeEnd=null;\n\nfunction snapshot(){return objects.map(o=>({name:o.name,geometry:o.geometry.clone(),position:o.position.clone(),rotation:o.rotation.clone(),scale:o.scale.clone(),color:o.material.color.getHex()}))}\nfunction saveUndo(){undoStack.push(snapshot());if(undoStack.length>35)undoStack.shift();redoStack=[]}\nfunction clearScene(){objects.forEach(o=>scene.remove(o));objects=[];activeObject=null;gizmo.detach();clearComponentVisuals()}\nfunction restore(data){clearScene();data.forEach(d=>{const o=new THREE.Mesh(d.geometry,new THREE.MeshStandardMaterial({color:d.color,roughness:.72}));o.name=d.name;o.position.copy(d.position);o.rotation.copy(d.rotation);o.scale.copy(d.scale);o.castShadow=o.receiveShadow=true;scene.add(o);objects.push(o)});if(objects[0])selectObject(objects[0]);refreshCount()}\nfunction addObject(geometry,name){saveUndo();const o=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:'#c77a40',roughness:.7}));o.name=name+' '+(objects.length+1);o.castShadow=o.receiveShadow=true;scene.add(o);objects.push(o);selectObject(o);refreshCount()}\nfunction selectObject(o){activeObject=o;selectedComponent=null;clearComponentVisuals();if(mode==='object'){gizmo.attach(o);gizmo.setMode('translate')}else gizmo.detach();refreshTools();refreshStatus();if(mode!=='object')buildComponentVisuals()}\nfunction refreshCount(){document.querySelector('#objectCount').textContent='Objetos: '+objects.length}\nfunction refreshStatus(){document.querySelector('#selection').textContent=(mode==='object'?'Modo Normal':mode==='face'?'Modo Caras':mode==='vertex'?'Modo V\u00e9rtices':'Modo Aristas')+' \u00b7 '+(activeObject?activeObject.name+(selectedComponent!==null?' \u00b7 elemento '+(selectedComponent+1):''):'Sin selecci\u00f3n');document.querySelector('#modeLabel').textContent='Modo: '+({object:'Normal',face:'Caras',vertex:'V\u00e9rtices',edge:'Aristas'}[mode])}\nfunction clearComponentVisuals(){componentOverlay.forEach(x=>{if(x.parent)x.parent.remove(x);if(x.geometry)x.geometry.dispose();if(x.material){if(Array.isArray(x.material))x.material.forEach(m=>m.dispose());else x.material.dispose()}});componentOverlay=[];if(pivot){scene.remove(pivot);pivot=null}componentData=null}\nfunction posAt(g,i){return new THREE.Vector3().fromBufferAttribute(g.attributes.position,i)}\nfunction key(v){return [v.x,v.y,v.z].map(n=>Math.round(n*1e5)).join(',')}\nfunction buildTopology(g){\n const p=g.attributes.position,faces=[],faceMap=new Map();\n for(let i=0;i<p.count;i+=3){\n  const a=posAt(g,i),b=posAt(g,i+1),c=posAt(g,i+2);\n  const n=b.clone().sub(a).cross(c.clone().sub(a)).normalize();const plane=n.dot(a);\n  const cuts=g.userData?.cutPlanes||[];\n  const region=cuts.map(cp=>{const d=n.dot(new THREE.Vector3(...cp.normal));if(Math.abs(d)>.02)return 0;const center=a.clone().add(b).add(c).multiplyScalar(1/3);return (new THREE.Vector3(...cp.normal).dot(center)-cp.constant)>=-1e-5?1:-1}).join('');\n  const k=[Math.round(n.x*1e4),Math.round(n.y*1e4),Math.round(n.z*1e4),Math.round(plane*1e4),region].join(':');\n  if(!faceMap.has(k))faceMap.set(k,{indices:[],triangles:[],normal:n.clone()});\n  const f=faceMap.get(k);f.indices.push(i,i+1,i+2);f.triangles.push([a,b,c]);\n }\n faces.push(...faceMap.values());\n const vertices=new Map(),edges=new Map();\n for(let i=0;i<p.count;i++){const v=posAt(g,i),k=key(v);if(!vertices.has(k))vertices.set(k,{position:v,indices:[]});vertices.get(k).indices.push(i)}\n for(const f of faces){const counts=new Map();for(const tri of f.triangles){for(let j=0;j<3;j++){const a=tri[j],b=tri[(j+1)%3],ka=key(a),kb=key(b),ek=ka<kb?ka+'|'+kb:kb+'|'+ka;if(!counts.has(ek))counts.set(ek,{a,b,count:0});counts.get(ek).count++}}f.boundary=[...counts.values()].filter(e=>e.count===1)}\n for(let i=0;i<p.count;i+=3){const tri=[posAt(g,i),posAt(g,i+1),posAt(g,i+2)];for(let j=0;j<3;j++){const a=tri[j],b=tri[(j+1)%3],ka=key(a),kb=key(b),ek=ka<kb?ka+'|'+kb:kb+'|'+ka;if(!edges.has(ek))edges.set(ek,{a,b,indices:[]});edges.get(ek).indices.push(i+j,i+(j+1)%3)}}\n return {faces,vertices:[...vertices.values()],edges:[...edges.values()]}\n}\nfunction addLine(points,color=0xffa24d){const geo=new THREE.BufferGeometry().setFromPoints(points);const line=new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color,depthTest:true,transparent:true,opacity:.98}));line.renderOrder=10;activeObject.add(line);componentOverlay.push(line);return line}\nfunction buildComponentVisuals(){\n clearComponentVisuals();if(!activeObject||mode==='object')return;\n const g=activeObject.geometry;if(g.index)activeObject.geometry=g.toNonIndexed();activeObject.geometry.computeVertexNormals();\n componentData=buildTopology(activeObject.geometry);\n if(mode==='face'){\n  componentData.faces.forEach((f,i)=>{\n   const pts=[];f.boundary.forEach(e=>pts.push(e.a,e.b));\n   const line=addLine(pts,selectedComponent===i?0xff8b35:0xe9edf4);\n   line.userData.component=i;\n  });\n  if(selectedComponent!==null&&componentData.faces[selectedComponent]){\n   const f=componentData.faces[selectedComponent],arr=[];\n   f.triangles.forEach(tri=>tri.forEach(v=>arr.push(v.x,v.y,v.z)));\n   const hg=new THREE.BufferGeometry();\n   hg.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));\n   hg.computeVertexNormals();\n   const hm=new THREE.Mesh(hg,new THREE.MeshBasicMaterial({\n    color:0xff8b35,transparent:true,opacity:.22,side:THREE.DoubleSide,\n    depthTest:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1\n   }));\n   hm.renderOrder=5;activeObject.add(hm);componentOverlay.push(hm);\n  }\n }\n if(mode==='edge'){\n  componentData.edges.forEach((e,i)=>{const line=addLine([e.a,e.b],selectedComponent===i?0xff8b35:0x9bcfff);line.userData.component=i;});\n }\n if(mode==='vertex'){\n  componentData.vertices.forEach((v,i)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(.055,10,8),new THREE.MeshBasicMaterial({color:selectedComponent===i?0xff8b35:0x65baff,depthTest:false}));m.position.copy(v.position);m.renderOrder=11;m.userData.component=i;activeObject.add(m);componentOverlay.push(m)});\n }\n if(selectedComponent!==null)attachComponentGizmo();\n}\nfunction componentIndices(){if(!componentData||selectedComponent===null)return[];if(mode==='face')return componentData.faces[selectedComponent]?.indices||[];if(mode==='vertex')return componentData.vertices[selectedComponent]?.indices||[];if(mode==='edge')return componentData.edges[selectedComponent]?.indices||[];return[]}\nfunction componentCenter(){const ids=componentIndices(),p=activeObject.geometry.attributes.position,c=new THREE.Vector3();if(!ids.length)return c;ids.forEach(i=>c.add(posAt(activeObject.geometry,i)));return c.divideScalar(ids.length)}\nlet affectedVertexIndices=[];\nfunction attachComponentGizmo(){\n if(!activeObject||selectedComponent===null)return;\n if(pivot)scene.remove(pivot);\n pivot=new THREE.Object3D();\n pivot.position.copy(componentCenter());\n activeObject.localToWorld(pivot.position);\n scene.add(pivot);pivot.updateMatrixWorld(true);\n lastPivotMatrix=pivot.matrixWorld.clone();\n\n // Una malla no indexada guarda copias de un mismo v\u00e9rtice por tri\u00e1ngulo.\n // Al mover una cara tambi\u00e9n movemos todas las copias coincidentes, para\n // que las caras vecinas permanezcan unidas y se estiren con ella.\n const ids=componentIndices(),p=activeObject.geometry.attributes.position;\n const selectedKeys=new Set(ids.map(i=>key(posAt(activeObject.geometry,i))));\n affectedVertexIndices=[];\n for(let i=0;i<p.count;i++)if(selectedKeys.has(key(posAt(activeObject.geometry,i))))affectedVertexIndices.push(i);\n\n gizmo.attach(pivot);\n gizmo.setMode(currentTool==='rotate'?'rotate':currentTool==='scale'?'scale':'translate');\n}\ngizmo.addEventListener('objectChange',()=>{\n if(isApplying||!pivot||!activeObject||mode==='object')return;\n pivot.updateMatrixWorld(true);\n const delta=pivot.matrixWorld.clone().multiply(lastPivotMatrix.clone().invert());\n const inv=activeObject.matrixWorld.clone().invert();\n const localDelta=inv.multiply(delta).multiply(activeObject.matrixWorld);\n const p=activeObject.geometry.attributes.position;\n affectedVertexIndices.forEach(i=>{\n  const v=posAt(activeObject.geometry,i).applyMatrix4(localDelta);\n  p.setXYZ(i,v.x,v.y,v.z);\n });\n p.needsUpdate=true;\n activeObject.geometry.computeVertexNormals();\n lastPivotMatrix.copy(pivot.matrixWorld);\n\n // Reconstruye la topolog\u00eda desde las posiciones actuales y actualiza\n // todos los resaltados. As\u00ed tambi\u00e9n se mueven los bordes compartidos\n // de las caras vecinas y no quedan l\u00edneas en sus posiciones anteriores.\n updateComponentOverlayGeometry();\n});\n\nfunction updateComponentOverlayGeometry(){\n if(!activeObject||mode==='object')return;\n componentData=buildTopology(activeObject.geometry);\n if(mode==='face'||mode==='edge'){\n  const items=mode==='face'?componentData.faces:componentData.edges;\n  componentOverlay.forEach((obj,i)=>{\n   if(!obj.isLineSegments)return;\n   const pts=[];\n   if(mode==='face'){\n    items[i]?.boundary.forEach(e=>pts.push(e.a,e.b));\n   }else if(items[i]){\n    pts.push(items[i].a,items[i].b);\n   }\n   obj.geometry.dispose();\n   obj.geometry=new THREE.BufferGeometry().setFromPoints(pts);\n  });\n }else if(mode==='vertex'){\n  componentOverlay.forEach((obj,i)=>{\n   if(obj.isMesh&&componentData.vertices[i])obj.position.copy(componentData.vertices[i].position);\n  });\n }\n}\nfunction refreshComponentOverlay(){const keep=selectedComponent;buildComponentVisuals();selectedComponent=keep;/* rebuild preserves selected component */ }\nlet currentTool='move';\nfunction setMode(m){mode=m;selectedComponent=null;gizmo.detach();clearComponentVisuals();document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===m));refreshTools();refreshStatus();if(activeObject&&m!=='object')buildComponentVisuals();else if(activeObject){gizmo.attach(activeObject);gizmo.setMode(currentTool==='rotate'?'rotate':currentTool==='scale'?'scale':'translate')}}\nfunction selectComponent(index){selectedComponent=index;buildComponentVisuals();refreshStatus();if(selectedComponent!==null)attachComponentGizmo();else gizmo.detach()}\nfunction setTool(t){currentTool=t;\n if(t==='knife'){if(mode!=='face'||selectedComponent===null){alert('Selecciona una cara primero.');return}knifeMode=true;knifeStart=null;knifeEnd=null;knifeOverlay.style.display='block';document.querySelector('#hint').textContent='Cuchillo: arrastra una l\u00ednea sobre la cara seleccionada \u00b7 Esc para cancelar';document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));return}\n knifeMode=false;knifeOverlay.style.display='none';document.querySelector('#hint').textContent='Arrastra para orbitar \u00b7 Pellizca para zoom \u00b7 Selecciona componentes directamente';\n if(t==='autoCut'){autoCutSelection();return}\n if(t==='delete'){deleteSelection();return}if(t==='duplicate'){duplicateSelection();return}if(t==='extrude'){extrudeSelection();return}if(t==='cut'){return}if(t==='bevel'){alert('El bisel se habilitar\u00e1 en la siguiente etapa.');return}if(t==='dissolve'){deleteSelection();return}if(t==='merge'){mergeSelection();return}if(activeObject){if(mode==='object'){gizmo.attach(activeObject);gizmo.setMode(t==='rotate'?'rotate':t==='scale'?'scale':'translate')}else if(selectedComponent!==null){attachComponentGizmo();gizmo.setMode(t==='rotate'?'rotate':t==='scale'?'scale':'translate')}}document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===t))}\nfunction deleteSelection(){\n if(mode==='object'){if(!activeObject)return;saveUndo();scene.remove(activeObject);objects=objects.filter(o=>o!==activeObject);activeObject=null;gizmo.detach();clearComponentVisuals();refreshCount();refreshStatus();return}\n if(!activeObject||selectedComponent===null)return;\n if(mode==='face'){saveUndo();const ids=new Set(componentIndices()),p=activeObject.geometry.attributes.position,arr=[];for(let i=0;i<p.count;i++)if(!ids.has(i)){const v=posAt(activeObject.geometry,i);arr.push(v.x,v.y,v.z)}replaceGeometry(arr);selectedComponent=null;buildComponentVisuals();refreshStatus()}\n else alert('La eliminaci\u00f3n de v\u00e9rtices/aristas requiere reconstruir las caras conectadas. Por ahora puedes usar Disolver o seleccionar una cara para eliminarla.');\n}\nfunction replaceGeometry(arr){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));g.computeVertexNormals();activeObject.geometry.dispose();activeObject.geometry=g}\nfunction extrudeSelection(){\n if(mode!=='face'||!activeObject||selectedComponent===null){alert('Entra en Caras y selecciona una cara primero.');return}\n saveUndo();\n const oldGeo=activeObject.geometry,p=oldGeo.attributes.position,f=componentData.faces[selectedComponent];\n const selectedTriStarts=new Set(f.indices.filter(i=>i%3===0));\n const out=[];\n // Conserva toda la malla excepto la cara que se va a extruir.\n for(let i=0;i<p.count;i+=3){\n  if(selectedTriStarts.has(i))continue;\n  for(let j=0;j<3;j++){const v=posAt(oldGeo,i+j);out.push(v.x,v.y,v.z)}\n }\n const normal=f.normal.clone(),epsilon=.002;\n const topByKey=new Map();\n f.boundary.forEach(e=>{\n  const A=e.a.clone().addScaledVector(normal,epsilon),B=e.b.clone().addScaledVector(normal,epsilon);\n  topByKey.set(key(e.a),A);topByKey.set(key(e.b),B);\n  // Dos tri\u00e1ngulos por cada pared lateral. Los v\u00e9rtices superiores\n  // comparten coordenadas con la tapa, por lo que se mover\u00e1n juntos.\n  [[e.a,e.b,B],[e.a,B,A]].forEach(tri=>tri.forEach(v=>out.push(v.x,v.y,v.z)));\n });\n // Copia la tapa con una separaci\u00f3n m\u00ednima para que no se fusione con su base.\n for(let i=0;i<f.indices.length;i+=3){\n  const tri=[0,1,2].map(j=>posAt(oldGeo,f.indices[i+j]).addScaledVector(normal,epsilon));\n  tri.forEach(v=>out.push(v.x,v.y,v.z));\n }\n replaceGeometry(out);\n selectedComponent=null;\n buildComponentVisuals();\n // Identifica la cara nueva por su normal y por su centro desplazado.\n const target=f.boundary.reduce((s,e)=>s.add(e.a).add(e.b),new THREE.Vector3()).multiplyScalar(1/(f.boundary.length*2)).addScaledVector(normal,epsilon);\n let best=-1,bestDist=Infinity;\n componentData.faces.forEach((face,i)=>{\n  const center=new THREE.Vector3();let count=0;\n  face.indices.forEach(id=>{center.add(posAt(activeObject.geometry,id));count++});\n  if(count)center.divideScalar(count);\n  const d=center.distanceTo(target);\n  if(face.normal.dot(normal)>.95&&d<bestDist){bestDist=d;best=i}\n });\n if(best>=0){selectedComponent=best;buildComponentVisuals();attachComponentGizmo();refreshStatus()}\n}\n\nfunction triangulatePolygon(poly,out){\n if(poly.length<3)return;\n for(let i=1;i<poly.length-1;i++){\n  [poly[0],poly[i],poly[i+1]].forEach(v=>out.push(v.x,v.y,v.z));\n }\n}\nfunction clipTriangleByPlane(tri,normal,constant,keepPositive){\n const result=[];\n for(let i=0;i<3;i++){\n  const a=tri[i],b=tri[(i+1)%3],da=normal.dot(a)-constant,db=normal.dot(b)-constant;\n  const ina=keepPositive?da>=-1e-6:da<=1e-6, inb=keepPositive?db>=-1e-6:db<=1e-6;\n  if(ina)result.push(a.clone());\n  if(ina!==inb){\n   const t=da/(da-db);\n   result.push(a.clone().lerp(b,t));\n  }\n }\n return result;\n}\nfunction splitSelectedFaceByPlane(normal,constant){\n if(mode!=='face'||!activeObject||selectedComponent===null)return false;\n const geo=activeObject.geometry,position=geo.attributes.position,face=componentData.faces[selectedComponent];\n if(!face||face.boundary.length<3)return false;\n normal=normal.clone().normalize();\n const oldCuts=(geo.userData.cutPlanes||[]).slice();\n const selectedStarts=new Set(face.indices.map(i=>Math.floor(i/3)*3));\n const out=[];\n let intersections=0;\n for(let i=0;i<position.count;i+=3){\n  const tri=[0,1,2].map(j=>posAt(geo,i+j));\n  if(!selectedStarts.has(i)){\n   tri.forEach(v=>out.push(v.x,v.y,v.z));\n   continue;\n  }\n  const ds=tri.map(v=>normal.dot(v)-constant);\n  if(Math.min(...ds)<-1e-6&&Math.max(...ds)>1e-6)intersections++;\n  const pos=clipTriangleByPlane(tri,normal,constant,true);\n  const neg=clipTriangleByPlane(tri,normal,constant,false);\n  triangulatePolygon(pos,out);triangulatePolygon(neg,out);\n }\n if(!intersections){alert('El trazo no cruza la cara seleccionada. Empieza y termina sobre la superficie de esa cara.');return false}\n const next=new THREE.BufferGeometry();\n next.setAttribute('position',new THREE.Float32BufferAttribute(out,3));\n next.userData={...geo.userData,cutPlanes:[...oldCuts,{normal:normal.toArray(),constant}]};\n next.computeVertexNormals();\n geo.dispose();activeObject.geometry=next;\n selectedComponent=null;buildComponentVisuals();refreshStatus();\n return true;\n}\nfunction autoCutSelection(){\n if(mode!=='face'||!activeObject||selectedComponent===null){alert('Selecciona una cara en el modo Caras.');return}\n const face=componentData.faces[selectedComponent],center=new THREE.Vector3();\n face.boundary.forEach(e=>center.add(e.a).add(e.b));\n center.multiplyScalar(1/(face.boundary.length*2));\n let longest=null,longestLength=0;\n face.boundary.forEach(e=>{const d=e.b.clone().sub(e.a);if(d.length()>longestLength){longestLength=d.length();longest=d.normalize()}});\n if(!longest){alert('No se pudo calcular el corte de esta cara.');return}\n saveUndo();\n // El plano de corte contiene la normal de la cara y atraviesa su centro.\n const cutNormal=longest.clone();\n const constant=cutNormal.dot(center);\n if(splitSelectedFaceByPlane(cutNormal,constant)){\n  document.querySelector('#hint').textContent='Cara dividida por la mitad. Selecciona una de las nuevas caras.';\n }\n}\nfunction beginKnife(e){\n if(!knifeMode||e.button!==0)return;\n knifeStart={x:e.clientX,y:e.clientY};knifeEnd=knifeStart;orbit.enabled=false;gizmo.visible=false;\n const r=document.querySelector('#viewport').getBoundingClientRect();\n knifeOverlay.style.display='block';\n knifeStroke.setAttribute('x1',knifeStart.x-r.left);knifeStroke.setAttribute('y1',knifeStart.y-r.top);\n knifeStroke.setAttribute('x2',knifeStart.x-r.left);knifeStroke.setAttribute('y2',knifeStart.y-r.top);\n}\nfunction moveKnife(e){\n if(!knifeMode||!knifeStart)return;\n knifeEnd={x:e.clientX,y:e.clientY};\n const r=document.querySelector('#viewport').getBoundingClientRect();\n knifeStroke.setAttribute('x2',knifeEnd.x-r.left);knifeStroke.setAttribute('y2',knifeEnd.y-r.top);\n}\nfunction finishKnife(e){\n if(!knifeMode||!knifeStart)return;\n knifeEnd={x:e.clientX,y:e.clientY};\n const start=knifeStart,end=knifeEnd;knifeStart=null;\n orbit.enabled=true;gizmo.visible=true;\n if(Math.hypot(end.x-start.x,end.y-start.y)<8)return;\n if(!activeObject||selectedComponent===null||!componentData?.faces[selectedComponent])return;\n\n const face=componentData.faces[selectedComponent];\n // Build the selected face plane in world space. Both screen points are\n // projected onto this same plane, so the cut is stable even near edges.\n activeObject.updateMatrixWorld(true);\n const localCenter=new THREE.Vector3();\n face.boundary.forEach(ed=>localCenter.add(ed.a).add(ed.b));\n localCenter.multiplyScalar(1/(face.boundary.length*2));\n const normalMatrix=new THREE.Matrix3().getNormalMatrix(activeObject.matrixWorld);\n const worldNormal=face.normal.clone().applyMatrix3(normalMatrix).normalize();\n const worldPoint=activeObject.localToWorld(localCenter.clone());\n const facePlane=new THREE.Plane().setFromNormalAndCoplanarPoint(worldNormal,worldPoint);\n const rect=canvas.getBoundingClientRect();\n\n function projectToFacePlane(pt){\n  pointer.set((pt.x-rect.left)/rect.width*2-1,-(pt.y-rect.top)/rect.height*2+1);\n  ray.setFromCamera(pointer,camera);\n  const worldHit=new THREE.Vector3();\n  if(!ray.ray.intersectPlane(facePlane,worldHit))return null;\n  return activeObject.worldToLocal(worldHit);\n }\n const a=projectToFacePlane(start),b=projectToFacePlane(end);\n if(!a||!b){alert('No se pudo proyectar el trazo sobre la cara.');return}\n const lineDirection=b.clone().sub(a);\n if(lineDirection.length()<1e-5)return;\n // The cutting plane contains the drawn line and the selected face normal.\n const cutNormal=lineDirection.clone().cross(face.normal).normalize();\n if(cutNormal.lengthSq()<.5)return;\n saveUndo();\n if(splitSelectedFaceByPlane(cutNormal,cutNormal.dot(a))){\n  document.querySelector('#hint').textContent='Corte aplicado. Las dos nuevas caras ya se pueden seleccionar.';\n }\n knifeMode=false;knifeOverlay.style.display='none';\n}\n\nfunction mergeSelection(){if(mode!=='vertex'||!activeObject||selectedComponent===null){alert('Selecciona un v\u00e9rtice para usar Fusionar.');return}alert('Fusionar v\u00e9rtices estar\u00e1 disponible en una pr\u00f3xima iteraci\u00f3n.')}\nfunction duplicateSelection(){if(mode!=='object'||!activeObject)return;saveUndo();const o=new THREE.Mesh(activeObject.geometry.clone(),activeObject.material.clone());o.name=activeObject.name+' copia';o.position.copy(activeObject.position).add(new THREE.Vector3(.5,0,.5));o.rotation.copy(activeObject.rotation);o.scale.copy(activeObject.scale);o.castShadow=o.receiveShadow=true;scene.add(o);objects.push(o);selectObject(o);refreshCount()}\nfunction renderTools(){\n const common=`<div class=\"section\"><h3>Transformaci\u00f3n</h3><div class=\"toolgrid\"><button data-tool=\"move\">\u2194 Mover</button><button data-tool=\"rotate\">\u27f3 Rotar</button><button data-tool=\"scale\">\u2922 Escalar</button></div><p>Selecciona un elemento y manip\u00falalo con los TransformControls del visor.</p></div>`;\n let body='';\n if(mode==='object')body=`<h3>Modo Normal</h3><p>Selecciona objetos completos. Usa las herramientas de transformaci\u00f3n para modificar el objeto entero.</p><div class=\"section\"><h4>Objeto</h4><button class=\"wide\" data-tool=\"duplicate\">Duplicar objeto</button><button class=\"wide\" data-tool=\"delete\">Eliminar objeto</button></div><div class=\"section\"><h4>Crear objeto</h4><button class=\"wide\" id=\"addPlane\">\uff0b Plano</button><button class=\"wide\" id=\"addTorus\">\uff0b Toroide</button></div>`;\n if(mode==='face')body=`<h3>Edici\u00f3n de caras</h3><p>Toca el interior de la cara, no sus bordes. Solo se selecciona la superficie realmente visible; la cara activa queda resaltada en naranja. El gizmo aparece en su centro.</p>${common}<div class=\"section\"><h4>Geometr\u00eda</h4><div class=\"toolgrid\"><button data-tool=\"extrude\">\u2b06 Extruir</button><button data-tool=\"knife\">\u2702 Cuchillo</button><button data-tool=\"autoCut\">Corte mitad</button><button data-tool=\"delete\">\u232b Eliminar</button><button data-tool=\"bevel\">\u25c7 Biselar</button></div><button class=\"wide\" data-tool=\"dissolve\">Disolver cara</button></div>`;\n if(mode==='vertex')body=`<h3>Edici\u00f3n de v\u00e9rtices</h3><p>Los v\u00e9rtices aparecen como puntos azules. Selecciona uno para moverlo, rotarlo o escalarlo.</p>${common}<div class=\"section\"><h4>V\u00e9rtices</h4><div class=\"toolgrid\"><button data-tool=\"merge\">\u2295 Fusionar</button><button data-tool=\"delete\">\u232b Eliminar</button><button data-tool=\"knife\">\u2702 Cuchillo</button><button data-tool=\"autoCut\">Corte mitad</button><button data-tool=\"bevel\">\u25c7 Biselar</button></div></div>`;\n if(mode==='edge')body=`<h3>Edici\u00f3n de aristas</h3><p>Las aristas se resaltan en azul. Selecciona una para transformarla.</p>${common}<div class=\"section\"><h4>Aristas</h4><div class=\"toolgrid\"><button data-tool=\"extrude\">\u2b06 Extruir</button><button data-tool=\"bevel\">\u25c7 Biselar</button><button data-tool=\"knife\">\u2702 Cuchillo</button><button data-tool=\"autoCut\">Corte mitad</button><button data-tool=\"delete\">\u232b Eliminar</button></div><button class=\"wide\" data-tool=\"dissolve\">Disolver arista</button></div>`;\n tools.innerHTML=body;\n tools.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));\n const plane=tools.querySelector('#addPlane');if(plane)plane.onclick=()=>addObject(new THREE.PlaneGeometry(3,3,1,1),'Plano');\n const torus=tools.querySelector('#addTorus');if(torus)torus.onclick=()=>addObject(new THREE.TorusGeometry(1,.3,12,32),'Toroide');\n}\nfunction refreshTools(){renderTools();refreshStatus()}\ndocument.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));\nfunction pick(e){\n const rect=canvas.getBoundingClientRect();pointer.x=(e.clientX-rect.left)/rect.width*2-1;pointer.y=-(e.clientY-rect.top)/rect.height*2+1;ray.setFromCamera(pointer,camera);\n if(mode==='object'){const hits=ray.intersectObjects(objects,false);if(hits.length)selectObject(hits[0].object);return}\n if(!activeObject||!componentData)return;\n // In face mode, pick the actual mesh triangle. Decorative boundary lines\n // are not pick targets because their raycast tolerance can select neighbors.\n if(mode!=='face'){\n  const oldLineThreshold=ray.params.Line.threshold;\n  ray.params.Line.threshold=.035;\n  const hits=ray.intersectObjects(componentOverlay,false);\n  ray.params.Line.threshold=oldLineThreshold;\n  if(hits.length&&hits[0].object.userData.component!==undefined){selectComponent(hits[0].object.userData.component);return}\n }\n const meshHit=ray.intersectObject(activeObject,false)[0];if(!meshHit)return;\n if(mode==='face')selectComponent(meshHit.faceIndex===undefined?null:faceIndexToGroup(meshHit.faceIndex));\n else if(mode==='vertex'){const local=activeObject.worldToLocal(meshHit.point.clone());let best=0,dist=Infinity;componentData.vertices.forEach((v,i)=>{const d=v.position.distanceTo(local);if(d<dist){dist=d;best=i}});selectComponent(best)}\n else if(mode==='edge'){const local=activeObject.worldToLocal(meshHit.point.clone());let best=0,dist=Infinity;componentData.edges.forEach((ed,i)=>{const ab=ed.b.clone().sub(ed.a),t=THREE.MathUtils.clamp(local.clone().sub(ed.a).dot(ab)/Math.max(ab.lengthSq(),1e-8),0,1),q=ed.a.clone().addScaledVector(ab,t),d=q.distanceTo(local);if(d<dist){dist=d;best=i}});selectComponent(best)}\n}\nfunction faceIndexToGroup(triIndex){\n const triStart=triIndex*3;\n for(let i=0;i<componentData.faces.length;i++){\n  const ids=componentData.faces[i].indices;\n  for(let j=0;j<ids.length;j+=3)if(ids[j]===triStart)return i;\n }\n return null;\n}\nlet down=null;\ncanvas.addEventListener('pointerdown',e=>{if(knifeMode){canvas.setPointerCapture?.(e.pointerId);beginKnife(e);return}down={x:e.clientX,y:e.clientY}});\ncanvas.addEventListener('pointermove',e=>{if(knifeMode){moveKnife(e);return}});\ncanvas.addEventListener('pointerup',e=>{if(knifeMode){finishKnife(e);return}if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<5&&!gizmo.dragging)pick(e);down=null});\ncanvas.addEventListener('pointercancel',()=>{knifeStart=null;down=null;orbit.enabled=true;gizmo.visible=true});\ndocument.querySelector('#newCube').onclick=()=>addObject(new THREE.BoxGeometry(2,2,2),'Cubo');\ndocument.querySelector('#newSphere').onclick=()=>addObject(new THREE.SphereGeometry(1,24,16),'Esfera');\ndocument.querySelector('#newCylinder').onclick=()=>addObject(new THREE.CylinderGeometry(1,1,2,24),'Cilindro');\ndocument.querySelector('#undo').onclick=()=>{if(!undoStack.length)return;redoStack.push(snapshot());restore(undoStack.pop())};\ndocument.querySelector('#redo').onclick=()=>{if(!redoStack.length)return;undoStack.push(snapshot());restore(redoStack.pop())};\ndocument.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA'].includes(document.activeElement.tagName))return;if(e.key==='1')setMode('object');if(e.key==='2')setMode('face');if(e.key==='3')setMode('vertex');if(e.key==='4')setMode('edge');if(e.key==='g')setTool('move');if(e.key==='r')setTool('rotate');if(e.key==='s')setTool('scale');if(e.key==='Escape'&&knifeMode){knifeMode=false;knifeStart=null;knifeOverlay.style.display='none';orbit.enabled=true;gizmo.visible=true;document.querySelector('#hint').textContent='Arrastra para orbitar \u00b7 Pellizca para zoom \u00b7 Selecciona componentes directamente'}if(e.key==='Delete')deleteSelection()});\nfunction resize(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(document.querySelector('#viewport'));\nfunction animate(){requestAnimationFrame(animate);orbit.update();renderer.render(scene,camera)}animate();\naddObject(new THREE.BoxGeometry(2,2,2),'Cubo');\nfunction toasterSendGeometry(){\n if(!activeObject)return;const g=activeObject.geometry;\n parent.postMessage({type:'TOASTER_MODEL_RESULT',name:activeObject.name,position:Array.from(g.attributes.position.array),uv:g.attributes.uv?Array.from(g.attributes.uv.array):null,normal:g.attributes.normal?Array.from(g.attributes.normal.array):null},'*');\n}\nwindow.addEventListener('message',e=>{\n const d=e.data||{};if(d.type!=='TOASTER_MODEL_INIT')return;\n clearScene();const g=new THREE.BufferGeometry();\n g.setAttribute('position',new THREE.Float32BufferAttribute(d.position,3));\n if(d.uv)g.setAttribute('uv',new THREE.Float32BufferAttribute(d.uv,2));\n if(d.normal)g.setAttribute('normal',new THREE.Float32BufferAttribute(d.normal,3));\n if(d.index)g.setIndex(d.index);\n g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();\n const o=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:d.color||'#c77a40',roughness:.72,side:THREE.DoubleSide}));\n o.name=d.name||'Objeto seleccionado';if(d.position3)o.position.fromArray(d.position3);if(d.rotation)o.rotation.fromArray(d.rotation);if(d.scale)o.scale.fromArray(d.scale);\n o.castShadow=o.receiveShadow=true;scene.add(o);objects.push(o);selectObject(o);refreshCount();\n document.querySelector('#hint').textContent='Edita la malla seleccionada \u00b7 Aplicar cambios para actualizar la escena';\n});\ndocument.querySelector('#applyToaster').onclick=toasterSendGeometry;\ndocument.querySelector('#backToaster').onclick=()=>parent.postMessage({type:'TOASTER_MODEL_CLOSE'},'*');\n\nrefreshTools();\n<\/script>\n</body>\n</html>";
+ let ready=false,pendingMesh=null;
+ function meshOf(root){if(!root)return null;if(root.isMesh&&root.geometry)return root;let found=null;root.traverse?.(o=>{if(!found&&o.isMesh&&o.geometry)found=o;});return found;}
+ function send(){
+  const picked=typeof getSelectedObject==='function'?getSelectedObject():null,mesh=meshOf(picked);
+  if(!mesh){alert('Selecciona primero un objeto con geometría para modelarlo.');panel.style.display='none';return;}
+  const g=mesh.geometry,p=g.attributes.position;if(!p){alert('El objeto seleccionado no tiene una malla editable.');return;}
+  const c=Array.isArray(mesh.material)?mesh.material[0]?.color:mesh.material?.color;
+  pendingMesh=mesh;
+  frame.contentWindow.postMessage({type:'TOASTER_MODEL_INIT',name:mesh.name||picked.name||'Objeto',position:Array.from(p.array),uv:g.attributes.uv?Array.from(g.attributes.uv.array):null,normal:g.attributes.normal?Array.from(g.attributes.normal.array):null,index:g.index?Array.from(g.index.array):null,color:c?'#'+c.getHexString():'#c77a40',position3:mesh.position.toArray(),rotation:mesh.rotation.toArray(),scale:mesh.scale.toArray()},'*');
+ }
+ function open(){const obj=typeof getSelectedObject==='function'?getSelectedObject():null;if(!obj){alert('Selecciona un objeto en la escena antes de entrar en Edición.');return;}
+  panel.style.display='block';document.getElementById('editTopPanel').style.display='none';
+  if(!ready){frame.srcdoc=modelerHTML;frame.onload=()=>{ready=true;send();};}else send();
+ }
+ function close(){panel.style.display='none';}
+ window.addEventListener('message',e=>{const d=e.data||{};
+  if(d.type==='TOASTER_MODEL_RESULT'&&pendingMesh&&d.position){
+   const old=pendingMesh.geometry,g=new THREE.BufferGeometry();
+   g.setAttribute('position',new THREE.Float32BufferAttribute(d.position,3));
+   if(d.uv)g.setAttribute('uv',new THREE.Float32BufferAttribute(d.uv,2));
+   if(d.normal)g.setAttribute('normal',new THREE.Float32BufferAttribute(d.normal,3));
+   g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();pendingMesh.geometry=g;old.dispose();
+   if(typeof refreshOutliner==='function')refreshOutliner();
+   if(typeof updateTexturePanelVisibility==='function')updateTexturePanelVisibility(pendingMesh);
+   if(typeof commitEditorHistory==='function')commitEditorHistory();
+   close();
+  }else if(d.type==='TOASTER_MODEL_CLOSE')close();
+ });
+ window.toasterOpenModeler=open;
+})();
+
 </script>
+
+
 
 </body>
 </html>
