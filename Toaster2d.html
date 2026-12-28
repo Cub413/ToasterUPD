@@ -246,6 +246,8 @@
   <div class="projectTypeChoices">
    <button id="choose2D" class="projectTypeChoice"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M8 9h8M8 12h5"/></svg><span>2D</span></button>
    <button id="choose3D" class="projectTypeChoice"><svg viewBox="0 0 24 24"><path d="m12 2.8 8.5 4.8v8.8L12 21.2l-8.5-4.8V7.6z"/><path d="m3.5 7.6 8.5 4.8 8.5-4.8M12 12.4v8.8M8 5l8.5 4.8"/></svg><span>3D</span></button>
+   <button id="chooseVideoEditor" class="projectTypeChoice"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v14M16 5v14M3 9h5M16 9h5M3 15h5M16 15h5"/></svg><span>Video Editor</span></button>
+   <button id="chooseHome" class="projectTypeChoice"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
   </div>
   <button id="closeProjectType" class="wide">Cancelar</button>
  </div>
@@ -916,6 +918,8 @@ $('homeNewProject').onclick=()=>{$('projectHomeDialog').classList.add('hidden');
 $('homeOpenProject').onclick=()=>{$('projectHomeDialog').classList.add('hidden');refreshProjectList();$('projectMenu').classList.remove('hidden')};
 $('choose2D').onclick=()=>{$('projectTypeDialog').classList.add('hidden');$('canvasDialog').classList.remove('hidden')};
 $('choose3D').onclick=()=>{window.location.href='Toaster3d.html'};
+$('chooseVideoEditor').onclick=()=>{window.location.href='videoeditor.html'};
+$('chooseHome').onclick=()=>{window.location.href='index.html'};
 $('splashSavedProjects').onclick=()=>{refreshProjectList();$('projectMenu').classList.remove('hidden')};
 $('closeProjectMenu').onclick=()=>$('projectMenu').classList.add('hidden');
 let currentProjectId=null;

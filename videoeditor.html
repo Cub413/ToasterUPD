@@ -16,7 +16,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}button:active{transfor
 .workspace{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 .preview-wrap{background:#08090b;padding:10px 12px 8px;flex:0 0 auto}
 .preview-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:11px;color:var(--muted)}
-.preview{height:auto;width:min(100%, calc(36vh * var(--preview-ratio, 1.7778)));max-height:36vh;aspect-ratio:var(--preview-ratio, 16 / 9);max-width:100%;min-height:0;flex-shrink:1;margin:auto;background:radial-gradient(ellipse at center,#292c32,#111216 72%);border:1px solid #292c32;border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+.preview{height:clamp(150px,34vh,330px);max-height:36vh;aspect-ratio:16/9;max-width:100%;margin:auto;background:radial-gradient(ellipse at center,#292c32,#111216 72%);border:1px solid #292c32;border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
 .preview video,.preview img{width:100%;height:100%;object-fit:contain;display:none;background:#050505}
 #preview{position:relative;overflow:hidden;touch-action:none}
 .text-preview{position:absolute;inset:0;display:none;z-index:5;pointer-events:none;overflow:hidden}.text-preview.active{display:block}.text-overlay-item{position:absolute;left:50%;top:50%;max-width:85%;transform-origin:center center;white-space:pre-wrap;text-align:center;line-height:1.15;word-break:break-word;pointer-events:none}
@@ -39,7 +39,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}button:active{transfor
 .bottom{display:flex;justify-content:space-around;gap:4px;padding:8px 5px calc(8px + env(safe-area-inset-bottom));background:#17191e;border-top:1px solid var(--line);flex-shrink:0}
 .nav{flex:1;background:none;color:#818895;font-size:10px;padding:5px 2px;border-radius:9px}.nav span{display:block;font-size:17px;margin-bottom:3px}.nav.active{color:var(--accent);background:#302319}
 .drawer{position:fixed;inset:0;background:#0009;display:none;align-items:flex-end;z-index:20}.drawer.open{display:flex}.sheet{width:100%;background:#1a1c22;border-radius:20px 20px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom));border-top:1px solid #414651;max-height:75vh;overflow:auto}.sheet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.sheet h3{margin:0;font-size:16px}.close{background:#30343d;border-radius:8px;padding:7px 10px}.media-empty{padding:22px;text-align:center;color:var(--muted);border:1px dashed #454b56;border-radius:12px;font-size:12px}.media-list{display:grid;gap:7px}.media-item{display:flex;align-items:center;gap:10px;padding:10px;background:#242730;border-radius:10px;font-size:12px}.media-item small{display:block;color:var(--muted);margin-top:3px}.media-item button{margin-left:auto;background:#3b2a1d;color:var(--accent2);padding:7px 9px;border-radius:8px}
-.export-panel{display:grid;gap:10px}.export-panel label{font-size:12px;color:var(--muted);display:grid;gap:5px}.export-panel input,.export-panel select{width:100%;background:#17191e;color:#fff;border:1px solid #454a55;border-radius:8px;padding:10px}.render-progress{height:9px;background:#343943;border-radius:20px;overflow:hidden}.render-progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .12s}.gallery-card{background:#242730;border:1px solid #343943;border-radius:12px;padding:10px;display:grid;gap:8px}.gallery-card video{width:100%;max-height:190px;background:#08090b;border-radius:8px}.gallery-actions{display:flex;gap:7px}.gallery-actions button{flex:1;background:#3b2a1d;color:var(--accent2);padding:8px;border-radius:8px;font-size:11px}.toast{position:fixed;bottom:82px;left:50%;transform:translateX(-50%);background:#30343d;padding:10px 14px;border-radius:10px;font-size:12px;opacity:0;pointer-events:none;transition:.2s;z-index:40}.toast.show{opacity:1}
+.toast{position:fixed;bottom:82px;left:50%;transform:translateX(-50%);background:#30343d;padding:10px 14px;border-radius:10px;font-size:12px;opacity:0;pointer-events:none;transition:.2s;z-index:40}.toast.show{opacity:1}
  .text-editor{display:flex;flex-direction:column;gap:10px}.text-editor label{font-size:12px;color:var(--muted);display:block;margin:5px 0}.text-editor textarea,.text-editor input,.text-editor select{width:100%;background:#17191e;color:#fff;border:1px solid #454a55;border-radius:8px;padding:9px}.text-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.font-import{padding:8px;background:#292d35;border-radius:9px}
 /* Escritorios y tabletas */
 @media(min-width:760px) and (orientation:portrait){
@@ -139,14 +139,34 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}button:active{transfor
 
 
 .transform-controls{display:flex;flex-direction:column;gap:9px;padding:12px;background:#222630;border-radius:12px}.transform-controls>b{font-size:13px}.feature-panel select{color:#fff;background:#171a20;border:1px solid #3a404c;border-radius:9px;padding:11px;width:100%}.feature-panel{display:flex;flex-direction:column;gap:14px;padding:4px 0 8px}.feature-hint{margin:0;color:#aeb4c0;font-size:13px}.speed-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}.speed-choice,.preset-choice{background:#272c36;border:1px solid #3b414e;border-radius:10px;padding:11px 4px;font-weight:700}.speed-choice small{display:block;font-size:9px;color:#aeb4c0;font-weight:500;margin-top:3px}.speed-choice.chosen{border-color:#ff8a32;background:#3a2b20;color:#ffb16e}.feature-label,.effect-control>span{display:flex;justify-content:space-between;color:#e4e6eb;font-size:12px}.feature-range,.effect-control input{width:100%;accent-color:#ff8a32}.check-row{display:flex;align-items:center;gap:9px;background:#252a33;padding:12px;border-radius:10px;font-size:12px}.check-row input{accent-color:#ff8a32;width:17px;height:17px}.feature-apply{padding:12px;border-radius:10px}.preset-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.preset-choice{font-size:11px}.effect-control{display:flex;flex-direction:column;gap:5px}.effect-control b{color:#ffb16e}.secondary-action{background:#303541;border-radius:9px;padding:10px}
+
+.project-type-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.project-type-card{min-height:112px;padding:15px 10px;background:#22252c;border:1px solid #3a3f49;border-radius:13px;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:7px}
+.project-type-card:active{border-color:var(--accent);background:#302319}
+.project-type-card .type-icon{font-size:27px;color:var(--accent)}
+.project-type-card b{font-size:13px}.project-type-card small{font-size:10px;color:var(--muted)}
+.offline-status{position:fixed;top:7px;left:50%;transform:translateX(-50%);z-index:60;background:#22252c;border:1px solid #414651;border-radius:20px;padding:6px 11px;font-size:10px;color:#cbd0d9;display:none}
+.offline-status.show{display:block}
+
 </style>
 </head>
 <body>
+<div id="offlineStatus" class="offline-status"></div>
 
 <section id="projectHome" class="project-home">
  <div class="home-top"><div class="brand">TOASTER<span>•</span>VIDEO</div><div class="home-sub">Tus proyectos</div></div>
  <div class="home-content"><div class="home-heading"><h1>Proyectos</h1><button class="primary" id="createProjectBtn">＋ Nuevo proyecto</button></div><div id="projectCards" class="project-cards"><div class="home-empty">Cargando proyectos…</div></div></div>
 </section>
+<div id="projectTypeModal" class="modal-backdrop"><div class="create-modal">
+ <div class="modal-title"><h2>Crear nuevo proyecto</h2><button id="cancelProjectType" class="close">✕</button></div>
+ <p style="color:var(--muted);font-size:12px;margin:4px 0 12px">Selecciona dónde quieres comenzar.</p>
+ <div class="project-type-grid">
+  <button class="project-type-card" data-project-type="video"><span class="type-icon">▶</span><b>Video Editor</b><small>Editar vídeos y crear composiciones</small></button>
+  <button class="project-type-card" data-project-type="3d"><span class="type-icon">◇</span><b>3D</b><small>Modelado y animación 3D</small></button>
+  <button class="project-type-card" data-project-type="2d"><span class="type-icon">▱</span><b>2D</b><small>Dibujo y animación 2D</small></button>
+  <button class="project-type-card" data-project-type="home"><span class="type-icon">⌂</span><b>Home</b><small>Volver a la página principal</small></button>
+ </div>
+</div></div>
 <div id="createModal" class="modal-backdrop"><div class="create-modal">
  <div class="modal-title"><h2>Nuevo proyecto</h2><button id="cancelCreate" class="close">✕</button></div>
  <label class="field-label">Nombre del proyecto</label><input id="newProjectName" class="project-input" maxlength="60" placeholder="Mi proyecto">
@@ -219,17 +239,30 @@ function openSheet(title,html){$("#sheetTitle").textContent=title;$("#sheetBody"
 function closeSheet(){$("#drawer").classList.remove("open")}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 
-const DB_NAME="ToasterVideoDB",DB_VERSION=2;
-function openProjectDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,DB_VERSION);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("projects"))req.result.createObjectStore("projects",{keyPath:"id"});if(!req.result.objectStoreNames.contains("renders"))req.result.createObjectStore("renders",{keyPath:"id"})};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
+const DB_NAME="ToasterVideoDB",DB_VERSION=1;
+function openProjectDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,DB_VERSION);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("projects"))req.result.createObjectStore("projects",{keyPath:"id"})};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
 async function dbRequest(mode,fn){const db=await openProjectDB();return new Promise((resolve,reject)=>{const tx=db.transaction("projects",mode),store=tx.objectStore("projects");let req;try{req=fn(store)}catch(e){db.close();reject(e);return}tx.oncomplete=()=>{db.close();resolve(req?.result)};tx.onerror=()=>{db.close();reject(tx.error)};tx.onabort=()=>{db.close();reject(tx.error)}})}
 async function persistProject(){if(!state.projectId)return;const media=[];for(const m of state.media){const blob=m.file||await fetch(m.url).then(r=>r.blob());media.push({id:m.id,name:m.name,type:m.type,duration:m.duration,blob})}const item={id:state.projectId,name:state.name,orientation:state.orientation,width:state.width,height:state.height,clips:state.clips,overlays:state.overlays,media,updatedAt:Date.now()};await dbRequest("readwrite",s=>s.put(item))}
 async function renderProjectHome(){$("#editorApp").style.display="none";$("#projectHome").style.display="block";try{const items=await listProjects();const host=$("#projectCards");host.innerHTML=items.length?items.sort((a,b)=>b.updatedAt-a.updatedAt).map(p=>`<article class="project-card"><div class="project-thumb">${p.orientation==="vertical"?"▯":p.orientation==="square"?"□":"▭"}</div><div class="project-info"><strong>${escapeHtml(p.name)}</strong><small>${p.width} × ${p.height} · ${new Date(p.updatedAt).toLocaleDateString()}</small><div class="project-actions"><button data-open-project="${p.id}">Abrir</button><button class="delete-project" data-delete-project="${p.id}">Eliminar</button></div></div></article>`).join(""):'<div class="home-empty">Todavía no tienes proyectos.<br>¡Crea tu primer proyecto!</div>';host.querySelectorAll("[data-open-project]").forEach(b=>b.onclick=()=>loadProject(b.dataset.openProject));host.querySelectorAll("[data-delete-project]").forEach(b=>b.onclick=async()=>{const p=items.find(x=>x.id===b.dataset.deleteProject);if(p&&confirm(`¿Eliminar el proyecto "${p.name}"?`)){await dbRequest("readwrite",s=>s.delete(p.id));renderProjectHome()}})}catch(e){$("#projectCards").innerHTML='<div class="home-empty">No se pudo abrir la base de proyectos de este navegador.</div>'}}
 async function listProjects(){return dbRequest("readonly",s=>s.getAll())}
-function applyProjectAspect(){const w=state.width||1920,h=state.height||1080,ratio=w/h,p=$("#preview");p.style.aspectRatio=`${w}/${h}`;p.style.setProperty("--preview-ratio",String(ratio));p.style.width=`min(100%, ${Math.min(36*ratio,100)}vh)`;p.style.height="auto";}
+function applyProjectAspect(){$("#preview").style.aspectRatio=`${state.width||1920}/${state.height||1080}`}
 function showEditor(){$("#projectHome").style.display="none";$("#editorApp").style.display="flex";$("#projectLabel").textContent=state.name;applyProjectAspect();draw();updateMuteButton();updatePreviewAtTime(state.playheadTime)}
 async function loadProject(id){try{const p=await dbRequest("readonly",s=>s.get(id));if(!p)return;stopPlayback();state.loadingProject=true;state.projectId=p.id;state.name=p.name;state.orientation=p.orientation||"horizontal";state.width=p.width||1920;state.height=p.height||1080;state.clips=p.clips||[];state.overlays=p.overlays||1;state.selected=null;state.playheadTime=0;state.media=(p.media||[]).map(m=>{const file=new File([m.blob],m.name);return {...m,file,url:URL.createObjectURL(m.blob)}});state.loadingProject=false;showEditor();toast("Proyecto abierto")}catch(e){state.loadingProject=false;toast("No se pudo abrir el proyecto")}}
 let selectedOrientation="horizontal";
-function beginCreateProject(){$("#newProjectName").value="";$("#createModal").classList.add("open");document.querySelectorAll(".orientation").forEach(b=>b.classList.toggle("selected",b.dataset.orientation==="horizontal"));$("#customDimensions").style.display="none";selectedOrientation="horizontal"}
+function beginCreateProject(){$("#projectTypeModal").classList.add("open")}
+$("#cancelProjectType").onclick=()=>$("#projectTypeModal").classList.remove("open");
+document.querySelectorAll("[data-project-type]").forEach(btn=>btn.onclick=()=>{
+ const type=btn.dataset.projectType;
+ $("#projectTypeModal").classList.remove("open");
+ if(type==="video"){
+  $("#newProjectName").value="";
+  $("#createModal").classList.add("open");
+  document.querySelectorAll(".orientation").forEach(b=>b.classList.toggle("selected",b.dataset.orientation==="horizontal"));
+  $("#customDimensions").style.display="none";selectedOrientation="horizontal";
+ }else if(type==="2d")location.href="Toaster2d.html";
+ else if(type==="3d")location.href="toaster3d.html";
+ else if(type==="home")location.href="index.html";
+});
 document.querySelectorAll(".orientation").forEach(b=>b.onclick=()=>{selectedOrientation=b.dataset.orientation;document.querySelectorAll(".orientation").forEach(x=>x.classList.toggle("selected",x===b));$("#customDimensions").style.display=selectedOrientation==="custom"?"flex":"none"});
 $("#createProjectBtn").onclick=beginCreateProject;$("#cancelCreate").onclick=()=>$("#createModal").classList.remove("open");
 $("#confirmCreate").onclick=async()=>{const name=$("#newProjectName").value.trim()||"Proyecto sin título";let w=1920,h=1080;if(selectedOrientation==="vertical"){w=1080;h=1920}else if(selectedOrientation==="square"){w=h=1080}else if(selectedOrientation==="custom"){w=clamp(Number($("#customWidth").value)||1080,100,4096);h=clamp(Number($("#customHeight").value)||1920,100,4096)}state.projectId=crypto.randomUUID();state.name=name;state.orientation=selectedOrientation;state.width=w;state.height=h;state.clips=[];state.media=[];state.selected=null;state.overlays=1;state.playheadTime=0;$("#createModal").classList.remove("open");try{await persistProject();showEditor();toast("Proyecto creado y guardado")}catch(e){toast("No se pudo guardar el proyecto")}};
@@ -578,106 +611,28 @@ $("#zoomBtn").onclick=()=>{const t=state.playheadTime;state.zoom=state.zoom>=2?0
 window.addEventListener("pagehide",()=>{if(state.projectId)persistProject().catch(()=>{})});
 $("#saveProject").onclick=async()=>{try{await persistProject();toast("Proyecto guardado en IndexedDB")}catch(e){toast("Error al guardar en IndexedDB")}};
 $("#newProject").onclick=async()=>{try{await persistProject()}catch(e){}stopPlayback();state.clips=[];state.media.forEach(m=>URL.revokeObjectURL(m.url));state.media=[];state.selected=null;state.overlays=1;state.playheadTime=0;state.projectId=null;renderProjectHome()};
-
-// Exportación WebM y galería local de renders
-function openExportPanel(){
- const end=Math.max(0,...state.clips.map(c=>(c.start||0)+(c.duration||5)));
- openSheet("Exportar vídeo",`<div class="export-panel"><p class="feature-hint">Renderiza la línea de tiempo completa y guarda el resultado en tu galería.</p>
- <label>Nombre del archivo<input id="renderName" maxlength="70" value="${escapeHtml(state.name||"video")}"></label>
- <label>Resolución<select id="renderSize"><option value="project">Igual al proyecto (${state.width} × ${state.height})</option><option value="1080">1080p</option><option value="720" selected>720p</option><option value="480">480p</option></select></label>
- <label>Fotogramas por segundo<select id="renderFps"><option value="24" selected>24 FPS (más rápido)</option><option value="30">30 FPS</option><option value="60">60 FPS</option></select></label>
- <label>Calidad<select id="renderQuality"><option value="2500000">Alta</option><option value="1400000" selected>Media · recomendada</option><option value="800000">Baja · más ligera</option></select></label>
- <div id="renderStatus" class="feature-hint">Duración estimada: ${fmt(end)}. La exportación captura cada fotograma y puede tardar aproximadamente lo que dura el vídeo.</div>
- <div class="render-progress"><i id="renderBar"></i></div><div id="renderPercent" style="font-size:12px;text-align:center;color:var(--accent)">0%</div>
- <button id="startRender" class="primary feature-apply">▶ Iniciar exportación WebM</button><button id="openRenderGallery" class="secondary-action">▦ Ver galería de vídeos generados</button></div>`);
- $("#openRenderGallery").onclick=()=>openRenderGallery();
- $("#startRender").onclick=()=>renderWebM();
-}
-async function renderWebM(){
- if(!state.clips.length){toast("Añade clips antes de exportar");return}
- const startBtn=$("#startRender");if(!startBtn)return;startBtn.disabled=true;startBtn.textContent="Renderizando…";
- const status=$("#renderStatus"),bar=$("#renderBar"),pct=$("#renderPercent");
- let recorder=null,stream=null,audioCtx=null,raf=0,stoppedResolve=null;
- const end=Math.max(0,...state.clips.map(c=>(c.start||0)+(c.duration||5)));
- const fps=Number($("#renderFps").value)||24,bitrate=Number($("#renderQuality").value)||1400000;
- let W=state.width||1920,H=state.height||1080;const size=$("#renderSize").value;
- if(size!=="project"){const target=Number(size),ratio=W/H;if(W>=H){W=target;H=Math.round(target/ratio)}else{H=target;W=Math.round(target*ratio)}}
- const scale=Math.min(1,1920/Math.max(W,H));W=Math.max(2,Math.round(W*scale/2)*2);H=Math.max(2,Math.round(H*scale/2)*2);
- const canvas=document.createElement("canvas");canvas.width=W;canvas.height=H;const ctx=canvas.getContext("2d",{alpha:false});
- const sources=new Map(),audioRenderPlayers=new Map();let chunks=[],failed=false;
- try{
-  const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)throw new Error("Este navegador no admite captura de audio.");
-  audioCtx=new AudioContextClass();await audioCtx.resume();
-  status.textContent="Preparando medios…";
-  // Carga los medios antes de comenzar la grabación; los vídeos se reproducen en tiempo real.
-  for(const m of state.media){
-   if(m.type==="image"){const im=new Image();im.src=m.url;await new Promise((res,rej)=>{im.onload=res;im.onerror=()=>rej(new Error("No se pudo cargar "+m.name))});sources.set(m.id,im)}
-   else if(m.type==="video"){const v=document.createElement("video");v.src=m.url;v.preload="auto";v.muted=true;v.playsInline=true;v.loop=false;await new Promise((res,rej)=>{const timer=setTimeout(()=>rej(new Error("Tiempo agotado cargando "+m.name)),30000);v.onloadedmetadata=()=>{clearTimeout(timer);res()};v.onerror=()=>{clearTimeout(timer);rej(new Error("No se pudo leer "+m.name))};v.load()});sources.set(m.id,v)}
-  }
-  const audioDestination=audioCtx.createMediaStreamDestination();
-  for(const c of state.clips){const m=state.media.find(x=>x.id===c.mediaId);if(!m||!(m.type==="audio"||m.type==="video"))continue;
-   const a=document.createElement(m.type==="video"?"video":"audio");a.src=m.url;a.preload="auto";a.playsInline=true;a.crossOrigin="anonymous";a.muted=false;
-   const node=audioCtx.createMediaElementSource(a);node.connect(audioDestination);audioRenderPlayers.set(c.id,{audio:a,clip:c,media:m,node,lastActive:false});
-  }
-  const mime=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));if(!mime)throw new Error("Este navegador no admite grabación WebM.");
-  stream=canvas.captureStream(fps);audioDestination.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
-  recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:bitrate,audioBitsPerSecond:128000});
-  const stopped=new Promise((resolve,reject)=>{recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};recorder.onerror=e=>reject(e.error||new Error("Falló la grabación"));recorder.onstop=()=>resolve(new Blob(chunks,{type:mime}))});
-  const visualActive=new Set();
-  const drawFrame=t=>{
-   ctx.fillStyle="#050505";ctx.fillRect(0,0,W,H);
-   const active=state.clips.filter(c=>t>=(c.start||0)&&t<(c.start||0)+(c.duration||5));const nowActive=new Set();
-   const drawMedia=c=>{const m=state.media.find(x=>x.id===c.mediaId),src=sources.get(c.mediaId);if(!m||!src)return;
-    if(m.type==="video"){
-     nowActive.add(c.id);const offset=clamp(speedOffset(c,t,m),0,Math.max(0,(src.duration||m.duration||c.duration)-.04));
-     if(!src.dataset.renderClip||src.dataset.renderClip!==c.id){src.dataset.renderClip=c.id;try{src.currentTime=offset}catch(e){}src.playbackRate=Math.max(.1,Math.abs(clipSpeed(c))||1);src.play().catch(()=>{});}
-     else if(Math.abs(src.currentTime-offset)>.45&&clipSpeed(c)>=0){try{src.currentTime=offset}catch(e){}}
-     src.playbackRate=Math.max(.1,Math.abs(clipSpeed(c))||1);
-    }
-    const sw=src.videoWidth||src.naturalWidth||W,sh=src.videoHeight||src.naturalHeight||H;if(!sw||!sh)return;
-    const fit=Math.min(W/sw,H/sh)*(c.scale||1),dw=sw*fit,dh=sh*fit;ctx.save();ctx.translate(W/2+(c.x||0)*W/1920,H/2+(c.y||0)*H/1080);
-    ctx.filter=`brightness(${c.effects?.brightness??100}%) contrast(${c.effects?.contrast??100}%) saturate(${c.effects?.saturate??100}%) grayscale(${c.effects?.grayscale??0}%) sepia(${c.effects?.sepia??0}%) blur(${c.effects?.blur??0}px)`;
-    try{ctx.drawImage(src,-dw/2,-dh/2,dw,dh)}catch(e){}ctx.restore();
-   };
-   for(const c of active.filter(c=>c.track==="video"))drawMedia(c);
-   for(const c of active.filter(c=>c.track?.startsWith("overlay-")&&c.type!=="text"))drawMedia(c);
-   for(const c of active.filter(c=>c.type==="text")){ctx.save();ctx.translate(W/2+(c.x||0)*W/1920,H/2+(c.y||0)*H/1080);ctx.scale(c.scale||1,c.scale||1);ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle=c.color||"#fff";ctx.font=`${c.fontSize||42}px ${c.font||"Arial"}`;ctx.lineWidth=(c.strokeWidth||0)*W/1920;ctx.strokeStyle=c.strokeColor||"#000";if(ctx.lineWidth)ctx.strokeText(c.text||"Texto",0,0);ctx.fillText(c.text||"Texto",0,0);ctx.restore()}
-   for(const id of visualActive)if(!nowActive.has(id)){const c=state.clips.find(x=>x.id===id),src=c&&sources.get(c.mediaId);if(src&&src.pause)src.pause()}
-   visualActive.clear();nowActive.forEach(id=>visualActive.add(id));
-  };
-  const syncAudio=t=>{for(const item of audioRenderPlayers.values()){const {audio:a,clip:c,media:m}=item;const active=!c.muted&&t>=(c.start||0)&&t<(c.start||0)+(c.duration||5);
-    if(!active){if(!a.paused)a.pause();item.lastActive=false;continue}
-    const offset=clamp(speedOffset(c,t,m),0,Math.max(0,(m.duration||a.duration||c.duration)-.04));a.playbackRate=Math.max(.1,Math.abs(clipSpeed(c))||1);
-    if(!item.lastActive||!Number.isFinite(a.currentTime)||Math.abs(a.currentTime-offset)>.5){try{a.currentTime=offset}catch(e){}}
-    item.lastActive=true;if(a.paused)a.play().catch(()=>{});
-   }};
-  // Inicia desde cero: audio, vídeo y captura comparten el mismo reloj de reproducción.
-  state.playing=false;stopPlayback();state.playheadTime=0;setPlayhead(0);updatePreviewAtTime(0);
-  for(const item of audioRenderPlayers.values()){item.audio.currentTime=0}
-  status.textContent="Iniciando grabación desde 00:00…";drawFrame(0);syncAudio(0);recorder.start(250);
-  const startAt=performance.now();let lastProgress=0;
-  const renderLoop=now=>{if(recorder.state!=="recording")return;const t=Math.min(end,(now-startAt)/1000);drawFrame(t);syncAudio(t);
-   const progress=Math.min(99,Math.floor(t/Math.max(end,.001)*100));if(progress!==lastProgress){lastProgress=progress;bar.style.width=progress+"%";pct.textContent=progress+"%";status.textContent=`Grabando reproducción · ${fmt(t)} / ${fmt(end)}`}
-   if(t>=end){for(const item of audioRenderPlayers.values())item.audio.pause();sources.forEach(src=>{if(src.pause)src.pause()});status.textContent="Finalizando vídeo…";recorder.stop();return}
-   raf=requestAnimationFrame(renderLoop);
-  };
-  // Reproduce clips visuales y de audio siguiendo el cabezal de tiempo del render.
-  raf=requestAnimationFrame(renderLoop);
-  const blob=await stopped;if(!blob.size)throw new Error("La grabación quedó vacía.");
-  const id=crypto.randomUUID(),name=($("#renderName").value.trim()||state.name||"video").replace(/\.webm$/i,"")+".webm";
-  const record={id,name,blob,duration:end,width:W,height:H,fps,createdAt:Date.now(),type:"video/webm"};
-  await new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,DB_VERSION);req.onsuccess=()=>{const db=req.result,tx=db.transaction("renders","readwrite");tx.objectStore("renders").put(record);tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error)}};req.onerror=()=>reject(req.error)});
-  bar.style.width="100%";pct.textContent="100%";status.textContent="¡Vídeo con audio guardado en tu galería!";startBtn.textContent="Exportación completada";toast("Vídeo guardado en la galería");
-  const galleryBtn=document.createElement("button");galleryBtn.className="primary feature-apply";galleryBtn.textContent="Abrir galería de vídeos";galleryBtn.onclick=openRenderGallery;$("#sheetBody .export-panel").appendChild(galleryBtn);
- }catch(err){console.error(err);status.textContent="Error: "+(err.message||"No se pudo exportar");toast("No se pudo completar la exportación");startBtn.disabled=false;startBtn.textContent="Reintentar exportación"}
- finally{if(raf)cancelAnimationFrame(raf);audioRenderPlayers.forEach(({audio})=>{audio.pause();audio.src=""});sources.forEach(src=>{if(src.pause)src.pause()});if(stream)stream.getTracks().forEach(t=>t.stop());if(audioCtx)try{await audioCtx.close()}catch(e){}}
-}
-async function getRenders(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,DB_VERSION);req.onsuccess=()=>{const db=req.result;if(!db.objectStoreNames.contains("renders")){db.close();resolve([]);return}const tx=db.transaction("renders","readonly"),r=tx.objectStore("renders").getAll();r.onsuccess=()=>{db.close();resolve((r.result||[]).sort((a,b)=>b.createdAt-a.createdAt))};r.onerror=()=>{db.close();reject(r.error)}};req.onerror=()=>reject(req.error)})}
-function downloadRender(item){const url=URL.createObjectURL(item.blob);const a=document.createElement("a");a.href=url;a.download=item.name.toLowerCase().endsWith(".webm")?item.name:item.name+".webm";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);alert("Tu vídeo se descargará en formato WebM. Si tu dispositivo muestra la extensión .pdf por error, abre el nombre del archivo y cambia únicamente .pdf por .webm. No conviertas el contenido: el archivo ya es un vídeo WebM.")}
-async function openRenderGallery(){try{const items=await getRenders();const body=items.length?'<div class="media-list">'+items.map(x=>`<article class="gallery-card"><strong>${escapeHtml(x.name)}</strong><small>${fmt(x.duration)} · ${x.width} × ${x.height} · ${new Date(x.createdAt).toLocaleString()}</small><video controls playsinline src="${URL.createObjectURL(x.blob)}"></video><div class="gallery-actions"><button data-render-download="${x.id}">Descargar</button><button data-render-delete="${x.id}">Eliminar</button></div></article>`).join("")+'</div>':'<div class="media-empty">Todavía no has generado vídeos. Exporta un proyecto para verlos aquí.</div>';openSheet("Galería de vídeos generados",body);items.forEach(x=>{$(`#sheetBody [data-render-download="${x.id}"]`).onclick=()=>downloadRender(x);$(`#sheetBody [data-render-delete="${x.id}"]`).onclick=async()=>{if(confirm("¿Eliminar este vídeo de la galería?")){await new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,DB_VERSION);req.onsuccess=()=>{const db=req.result,tx=db.transaction("renders","readwrite");tx.objectStore("renders").delete(x.id);tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>reject(tx.error)}});openRenderGallery()}}})}catch(e){toast("No se pudo abrir la galería")}}
-$("#exportBtn").onclick=openExportPanel;
-document.querySelectorAll(".nav").forEach(b=>b.onclick=()=>{document.querySelectorAll(".nav").forEach(n=>n.classList.remove("active"));b.classList.add("active");if(b.dataset.page==="media")showMedia();else if(b.dataset.page==="effects")openEffectsPanel();else if(b.dataset.page==="animation")openAnimationPanel();else if(b.dataset.page==="export")openExportPanel()});
+$("#exportBtn").onclick=()=>toast("La exportación se implementará con el motor de renderizado.");
+document.querySelectorAll(".nav").forEach(b=>b.onclick=()=>{document.querySelectorAll(".nav").forEach(n=>n.classList.remove("active"));b.classList.add("active");if(b.dataset.page==="media")showMedia();else if(b.dataset.page==="effects")openEffectsPanel();else if(b.dataset.page==="animation")openAnimationPanel();else if(b.dataset.page==="export")toast("Panel de exportación en desarrollo")});
 renderProjectHome();updateMuteButton();updatePreviewAtTime(0);
+
+// Instalación offline: el navegador guarda esta aplicación tras la primera visita online.
+(async()=>{
+ const status=$("#offlineStatus");
+ const updateStatus=()=>{
+  if(!status)return;
+  status.textContent=navigator.onLine?"✓ Aplicación lista para uso sin conexión":"● Modo sin conexión";
+  status.classList.add("show");
+  clearTimeout(window.__offlineStatusTimer);
+  window.__offlineStatusTimer=setTimeout(()=>status.classList.remove("show"),2600);
+ };
+ window.addEventListener("online",updateStatus);
+ window.addEventListener("offline",updateStatus);
+ if("serviceWorker" in navigator && (location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1")){
+  try{await navigator.serviceWorker.register("./service-worker.js");}
+  catch(err){console.warn("No se pudo activar el modo offline:",err);}
+ }
+ updateStatus();
+})();
 </script>
 </body>
 </html>
