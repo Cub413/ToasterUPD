@@ -97,6 +97,13 @@ footer{font-size:6px;padding:4px}
 .icon{margin-bottom:6px}
 .bottom{display:flex;padding-top:6px}
 }
+
+/* Estado de conexión: las áreas locales siguen disponibles sin Internet */
+.version{white-space:nowrap}
+.version.offline{color:#ffb16f;border-color:#68452e}
+.external-link.disabled{opacity:.38;pointer-events:none;filter:grayscale(1)}
+.offline-note{display:none;text-align:center;color:#c18b62;font-size:9px;margin-top:9px}
+.offline-note.show{display:block}
 </style>
 </head>
 <body>
@@ -106,7 +113,7 @@ footer{font-size:6px;padding:4px}
 <img class="logo" src="archivos/iconT.png" alt="Toaster">
 <div><strong>TOASTER</strong><small>CREATIVE WORKSPACE</small></div>
 </div>
-<div class="version">WORKSPACE</div>
+<div class="version" id="connectionStatus">MODO LOCAL</div>
 </header>
 
 <main>
@@ -140,13 +147,14 @@ footer{font-size:6px;padding:4px}
 <a class="shortcut" href="toasterhub.html">
 <span class="symbol">◈</span> Toaster Hub
 </a>
-<a class="shortcut" href="https://cub413.github.io/Toaster-1d-web/" target="_blank" rel="noopener noreferrer">
+<a class="shortcut external-link" href="https://cub413.github.io/Toaster-1d-web/" target="_blank" rel="noopener noreferrer">
 <span class="symbol">◎</span> Toaster Web
 </a>
-<a class="shortcut" href="https://youtube.com/@c.i_studios?si=mWO9Jcc5Zy_cZ-px" target="_blank" rel="noopener noreferrer">
+<a class="shortcut external-link" href="https://youtube.com/@c.i_studios?si=mWO9Jcc5Zy_cZ-px" target="_blank" rel="noopener noreferrer">
 <span class="symbol">▶</span> YouTube
 </a>
 </div>
+<div class="offline-note" id="offlineNote">Sin Internet: los espacios locales de Toaster siguen disponibles. Toaster Web y YouTube requieren conexión.</div>
 </main>
 <footer>TOASTER · CREATE WITHOUT LIMITS</footer>
 </div>
@@ -163,6 +171,27 @@ footer{font-size:6px;padding:4px}
 </div>
 
 <script>
+
+// La pantalla principal y los espacios locales no necesitan conexión.
+function updateConnection(){
+  const online = navigator.onLine;
+  const status = document.getElementById('connectionStatus');
+  const note = document.getElementById('offlineNote');
+  status.textContent = online ? 'WORKSPACE' : 'SIN INTERNET';
+  status.classList.toggle('offline', !online);
+  note.classList.toggle('show', !online);
+  document.querySelectorAll('.external-link').forEach(link=>{
+    link.classList.toggle('disabled', !online);
+    link.setAttribute('aria-disabled', String(!online));
+    if(!online) link.title='Necesita conexión a Internet';
+    else link.removeAttribute('title');
+  });
+}
+window.addEventListener('online', updateConnection);
+window.addEventListener('offline', updateConnection);
+document.addEventListener('DOMContentLoaded', updateConnection);
+updateConnection();
+
 let loadTimer=null;
 let startTime=0;
 let destination='';
