@@ -15,7 +15,7 @@ header{display:flex;align-items:center;justify-content:space-between}
 .logo{width:25px;height:25px;object-fit:contain;border-radius:6px}
 .brand strong{font-size:11px;letter-spacing:1.7px}
 .brand small{display:block;color:#777;font-size:7px;letter-spacing:1px;margin-top:2px}
-.version{font-size:8px;color:#777;border:1px solid #292a30;border-radius:20px;padding:4px 7px}
+.version{font-size:8px;color:#ff9958;border:1px solid #453125;border-radius:20px;padding:4px 7px}
 main{width:100%;max-width:760px;margin:auto;padding:25px 0}
 .intro{text-align:center;margin-bottom:21px}
 .intro small{color:#ff792f;font-size:8px;letter-spacing:2px;font-weight:bold}
@@ -34,9 +34,13 @@ h1{font-size:clamp(20px,3vw,29px);margin:7px 0 5px;letter-spacing:-.7px}
 .three{--accent:#ff9958;--soft:#ff995818}
 .video{--accent:#62d9ae;--soft:#62d9ae18}
 .shortcuts{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:15px;flex-wrap:wrap}
-.shortcut{display:flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid #292a30;background:#17181c;border-radius:7px;color:#aaa;text-decoration:none;font-size:9px;transition:.18s}
+.shortcut{display:flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid #292a30;background:#17181c;border-radius:7px;color:#aaa;text-decoration:none;font-size:9px;transition:.18s;cursor:pointer}
 .shortcut:hover{background:#222329;border-color:#555;color:#fff}
 .shortcut .symbol{font-size:11px;color:#ff914f}
+.updateShortcut{border-color:#493326;color:#ffad79}
+.updateShortcut:hover{background:#29201b;border-color:#ff914f}
+.updateShortcut:disabled{opacity:.5;pointer-events:none}
+#appUpdateStatus{width:100%;text-align:center;color:#888;font-size:8px;min-height:13px;margin-top:7px}
 footer{text-align:center;color:#555;font-size:7px;letter-spacing:1.5px;padding:7px}
 button{font-family:inherit}
 
@@ -52,6 +56,17 @@ button{font-family:inherit}
 .percent{font-size:9px;color:#777;letter-spacing:1px}
 .cancel{margin-top:20px;background:#1c1d22;border:1px solid #34353c;border-radius:6px;color:#aaa;font-size:10px;padding:8px 19px;cursor:pointer}
 .cancel:hover{background:#292a30;color:white}
+
+/* Actualizaciones */
+.updateModal{position:fixed;inset:0;z-index:2000;background:#000b;display:none;align-items:center;justify-content:center;padding:18px}
+.updateModal.show{display:flex}
+.updateBox{width:min(330px,100%);background:#1b1c21;border:1px solid #393a42;border-radius:12px;padding:19px;box-shadow:0 18px 60px #0009}
+.updateBox h2{font-size:15px;margin:0 0 9px}
+.updateBox p{font-size:11px;color:#aaa;margin:0 0 13px}
+.updateChanges{display:grid;gap:6px;margin-bottom:15px}
+.updateItem{font-size:10px;color:#ddd;background:#24252b;border:1px solid #35363e;padding:8px;border-radius:6px}
+.updateBox button{width:100%;border:1px solid #555;background:#303138;color:white;border-radius:7px;padding:9px;cursor:pointer;font-size:11px}
+
 @media(max-width:600px) and (orientation:portrait){
 .app{padding:12px}
 main{padding:25px 0}
@@ -97,23 +112,17 @@ footer{font-size:6px;padding:4px}
 .icon{margin-bottom:6px}
 .bottom{display:flex;padding-top:6px}
 }
-
-/* Estado de conexión: las áreas locales siguen disponibles sin Internet */
-.version{white-space:nowrap}
-.version.offline{color:#ffb16f;border-color:#68452e}
-.external-link.disabled{opacity:.38;pointer-events:none;filter:grayscale(1)}
-.offline-note{display:none;text-align:center;color:#c18b62;font-size:9px;margin-top:9px}
-.offline-note.show{display:block}
 </style>
 </head>
 <body>
+
 <div class="app">
 <header>
 <div class="brand">
 <img class="logo" src="archivos/iconT.png" alt="Toaster">
 <div><strong>TOASTER</strong><small>CREATIVE WORKSPACE</small></div>
 </div>
-<div class="version" id="connectionStatus">MODO LOCAL</div>
+<div class="version" id="appVersion">TOASTER 1D · v 1.09.01</div>
 </header>
 
 <main>
@@ -147,14 +156,21 @@ footer{font-size:6px;padding:4px}
 <a class="shortcut" href="toasterhub.html">
 <span class="symbol">◈</span> Toaster Hub
 </a>
-<a class="shortcut external-link" href="https://cub413.github.io/Toaster-1d-web/" target="_blank" rel="noopener noreferrer">
+<a class="shortcut" href="https://cub413.github.io/Toaster-1d-web/" target="_blank" rel="noopener noreferrer">
 <span class="symbol">◎</span> Toaster Web
 </a>
-<a class="shortcut external-link" href="https://youtube.com/@c.i_studios?si=mWO9Jcc5Zy_cZ-px" target="_blank" rel="noopener noreferrer">
+<a class="shortcut" href="https://youtube.com/@c.i_studios?si=mWO9Jcc5Zy_cZ-px" target="_blank" rel="noopener noreferrer">
 <span class="symbol">▶</span> YouTube
 </a>
 </div>
-<div class="offline-note" id="offlineNote">Sin Internet: los espacios locales de Toaster siguen disponibles. Toaster Web y YouTube requieren conexión.</div>
+
+<div class="shortcuts">
+<button class="shortcut updateShortcut" id="checkAppUpdatesBtn" onclick="checkForAppUpdates()">
+<span class="symbol">↻</span> Buscar actualizaciones
+</button>
+</div>
+<div id="appUpdateStatus" role="status" aria-live="polite"></div>
+
 </main>
 <footer>TOASTER · CREATE WITHOUT LIMITS</footer>
 </div>
@@ -170,47 +186,167 @@ footer{font-size:6px;padding:4px}
 </div>
 </div>
 
+<div class="updateModal" id="updateModal">
+<div class="updateBox">
+<h2>New update</h2>
+<p id="updateText"></p>
+<div class="updateChanges" id="updateChanges"></div>
+<button id="closeUpdate" onclick="closeUpdate()">Continuar</button>
+</div>
+</div>
+
 <script>
-
-// La pantalla principal y los espacios locales no necesitan conexión.
-function updateConnection(){
-  const online = navigator.onLine;
-  const status = document.getElementById('connectionStatus');
-  const note = document.getElementById('offlineNote');
-  status.textContent = online ? 'WORKSPACE' : 'SIN INTERNET';
-  status.classList.toggle('offline', !online);
-  note.classList.toggle('show', !online);
-  document.querySelectorAll('.external-link').forEach(link=>{
-    link.classList.toggle('disabled', !online);
-    link.setAttribute('aria-disabled', String(!online));
-    if(!online) link.title='Necesita conexión a Internet';
-    else link.removeAttribute('title');
-  });
-}
-window.addEventListener('online', updateConnection);
-window.addEventListener('offline', updateConnection);
-document.addEventListener('DOMContentLoaded', updateConnection);
-updateConnection();
-
 let loadTimer=null;
 let startTime=0;
 let destination='';
 const duration=5000;
 
+/* VERSION COMPARTIDA CON TOASTER 3D */
+const currentVersion="1.09.01";
+const versionKey="app_version";
+
+function checkVersion(){
+const versionEl=document.getElementById("appVersion");
+const savedVersion=localStorage.getItem(versionKey);
+
+if(!savedVersion){
+localStorage.setItem(versionKey,currentVersion);
+return;
+}
+
+if(savedVersion!==currentVersion){
+showUpdatePanel(savedVersion,currentVersion);
+localStorage.setItem(versionKey,currentVersion);
+}
+}
+
+function showUpdatePanel(oldV,newV){
+document.getElementById("updateText").innerHTML=
+`Updated from <b>${oldV}</b> to <b>${newV}</b>`;
+
+const changes=document.getElementById("updateChanges");
+changes.innerHTML="";
+
+const updateList=[
+"Bug Fix",
+"Water Update",
+"New Material",
+"NodeSys"
+];
+
+updateList.forEach(change=>{
+const item=document.createElement("div");
+item.className="updateItem";
+item.textContent="✓ "+change;
+changes.appendChild(item);
+});
+
+document.getElementById("updateModal").classList.add("show");
+}
+
+function closeUpdate(){
+document.getElementById("updateModal").classList.remove("show");
+}
+
+/* SISTEMA DE BÚSQUEDA DE ACTUALIZACIONES
+   Copiado del comportamiento de Toaster 3D.
+   No elimina proyectos ni datos de usuario. */
+window.checkForAppUpdates=async function(){
+const button=document.getElementById("checkAppUpdatesBtn");
+const status=document.getElementById("appUpdateStatus");
+const setStatus=message=>{
+if(status)status.textContent=message;
+};
+
+if(button){
+button.style.pointerEvents="none";
+button.style.opacity="0.6";
+button.disabled=true;
+}
+
+setStatus("Buscando actualizaciones...");
+
+try{
+if(location.protocol!=="https:" && location.protocol!=="http:"){
+setStatus("Actualiza la aplicación desde su instalador o tienda.");
+return;
+}
+
+if(!navigator.onLine){
+setStatus("Necesitas conexión a Internet para buscar actualizaciones.");
+return;
+}
+
+/* Comprueba y desregistra los Service Workers */
+if("serviceWorker" in navigator){
+const registrations=await navigator.serviceWorker.getRegistrations();
+await Promise.all(
+registrations.map(reg=>reg.update().catch(()=>null))
+);
+await Promise.all(
+registrations.map(reg=>reg.unregister().catch(()=>false))
+);
+}
+
+/* Limpia únicamente Cache Storage.
+   No toca localStorage, IndexedDB ni proyectos. */
+if("caches" in window){
+const cacheNames=await caches.keys();
+await Promise.all(
+cacheNames.map(name=>caches.delete(name).catch(()=>false))
+);
+}
+
+setStatus("Caché de la app actualizada. Recargando...");
+sessionStorage.setItem("toaster_update_check","1");
+
+const refreshUrl=new URL(location.href);
+refreshUrl.searchParams.set("__app_refresh",String(Date.now()));
+location.replace(refreshUrl.toString());
+
+}catch(error){
+console.error("No se pudo buscar actualizaciones:",error);
+setStatus("No se pudo comprobar. Revisa tu conexión e inténtalo otra vez.");
+
+if(button){
+button.style.pointerEvents="auto";
+button.style.opacity="1";
+button.disabled=false;
+}
+}
+};
+
+window.addEventListener("load",()=>{
+checkVersion();
+
+if(sessionStorage.getItem("toaster_update_check")==="1"){
+sessionStorage.removeItem("toaster_update_check");
+document.getElementById("appUpdateStatus").textContent=
+"Comprobación completada.";
+}
+});
+
+/* NAVEGACIÓN */
 function go(file){
 if(loadTimer)return;
+
 destination=file;
 startTime=Date.now();
-document.getElementById('loadname').textContent=
-file==='Toaster2d.html'?'TOASTER 2D':
-file==='toaster3d.html'?'TOASTER 3D':'TOASTER EDITOR';
-document.getElementById('progressbar').style.width='0%';
-document.getElementById('percent').textContent='0%';
-document.getElementById('loading').classList.add('show');
+
+document.getElementById("loadname").textContent=
+file==="Toaster2d.html"?"TOASTER 2D":
+file==="toaster3d.html"?"TOASTER 3D":"TOASTER EDITOR";
+
+document.getElementById("progressbar").style.width="0%";
+document.getElementById("percent").textContent="0%";
+document.getElementById("loading").classList.add("show");
+
 loadTimer=setInterval(()=>{
 let progress=Math.min((Date.now()-startTime)/duration*100,100);
-document.getElementById('progressbar').style.width=progress+'%';
-document.getElementById('percent').textContent=Math.floor(progress)+'%';
+
+document.getElementById("progressbar").style.width=progress+"%";
+document.getElementById("percent").textContent=Math.floor(progress)+"%";
+
 if(progress>=100){
 clearInterval(loadTimer);
 loadTimer=null;
@@ -224,10 +360,10 @@ if(loadTimer){
 clearInterval(loadTimer);
 loadTimer=null;
 }
-destination='';
-document.getElementById('loading').classList.remove('show');
-document.getElementById('progressbar').style.width='0%';
-document.getElementById('percent').textContent='0%';
+destination="";
+document.getElementById("loading").classList.remove("show");
+document.getElementById("progressbar").style.width="0%";
+document.getElementById("percent").textContent="0%";
 }
 </script>
 </body>
